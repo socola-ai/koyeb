@@ -1,0 +1,130 @@
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _parse_window_seconds(value, default=60):
+    if isinstance(value, int):
+        return value
+    if not value:
+        return default
+    value = str(value).strip()
+    if value.isdigit():
+        return int(value)
+    if value.endswith("s"):
+        return int(value[:-1])
+    if value.endswith("m"):
+        return int(value[:-1]) * 60
+    if value.endswith("h"):
+        return int(value[:-1]) * 3600
+    return default
+
+
+class Config:
+    """Application configuration."""
+
+    # Application
+    NODE_ENV = os.getenv('NODE_ENV', 'development')
+    PORT = int(os.getenv('PORT', '3000'))
+    HOST = os.getenv('HOST', '0.0.0.0')
+    LOG_LEVEL = os.getenv('LOG_LEVEL', 'info')
+    CORS_ORIGIN = os.getenv('CORS_ORIGIN', 'http://localhost:3001')
+    CLIENT_URL = os.getenv('CLIENT_URL', 'http://localhost:3001')
+
+    # Database
+    DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///../database/backend-prisma/dev.db')
+
+    # Redis
+    REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379')
+    REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+    REDIS_PORT = int(os.getenv('REDIS_PORT', '6379'))
+    REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
+    REDIS_TIMEOUT = int(os.getenv('REDIS_TIMEOUT', '5'))
+    REDIS_MAX_RETRIES = int(os.getenv('REDIS_MAX_RETRIES', '3'))
+    REDIS_HEALTH_INTERVAL = int(os.getenv('REDIS_HEALTH_INTERVAL', '30'))
+    REDIS_MAX_CONNECTIONS = int(os.getenv('REDIS_MAX_CONNECTIONS', '10'))
+    REDIS_KEY_PREFIX = os.getenv('REDIS_KEY_PREFIX', 'mingle:')
+    REDIS_PRESENCE_TTL = int(os.getenv('REDIS_PRESENCE_TTL', '120'))
+    REDIS_TYPING_TTL = int(os.getenv('REDIS_TYPING_TTL', '5'))
+    REDIS_SESSION_TTL = int(os.getenv('REDIS_SESSION_TTL', '86400'))
+    REDIS_CACHE_TTL = int(os.getenv('REDIS_CACHE_TTL', '300'))
+    REDIS_NOTIFICATION_QUEUE_TTL = int(os.getenv('REDIS_NOTIFICATION_QUEUE_TTL', '3600'))
+    REDIS_RATE_LIMIT_MAX = int(os.getenv('REDIS_RATE_LIMIT_MAX', os.getenv('RATE_LIMIT_MAX', '100')))
+    REDIS_RATE_LIMIT_WINDOW = _parse_window_seconds(os.getenv('REDIS_RATE_LIMIT_WINDOW', os.getenv('RATE_LIMIT_WINDOW', '1m')))
+
+    # JWT
+    JWT_SECRET = os.getenv('JWT_SECRET', 'your-super-secret-jwt-key-change-in-production-min-32-chars')
+    JWT_REFRESH_SECRET = os.getenv('JWT_REFRESH_SECRET', 'your-super-secret-refresh-jwt-key-change-in-production-min-32-chars')
+    JWT_ACCESS_EXPIRES_IN = os.getenv('JWT_ACCESS_EXPIRES_IN', '15m')
+    JWT_REFRESH_EXPIRES_IN = os.getenv('JWT_REFRESH_EXPIRES_IN', '30d')
+    JWT_ALGORITHM = os.getenv('JWT_ALGORITHM', 'HS256').upper()
+    JWT_ISSUER = os.getenv('JWT_ISSUER', 'chat-platform')
+    JWT_AUDIENCE = os.getenv('JWT_AUDIENCE', 'chat-platform-client')
+    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv('ACCESS_TOKEN_EXPIRE_MINUTES', '15'))
+    REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv('REFRESH_TOKEN_EXPIRE_DAYS', '30'))
+    SESSION_EXPIRE_DAYS = int(os.getenv('SESSION_EXPIRE_DAYS', '30'))
+    COOKIE_SECURE = os.getenv('COOKIE_SECURE', 'false').lower() in ('1', 'true', 'yes')
+    COOKIE_DOMAIN = os.getenv('COOKIE_DOMAIN', '')
+    ALLOWED_ORIGINS = os.getenv('ALLOWED_ORIGINS', 'http://localhost:3001')
+
+    # Google OAuth
+    GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
+    GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
+    GOOGLE_OAUTH_REDIRECT_URL = os.getenv('GOOGLE_OAUTH_REDIRECT_URL', 'http://localhost:3001/auth/callback')
+    GOOGLE_REDIRECT_URI = os.getenv('GOOGLE_REDIRECT_URI', GOOGLE_OAUTH_REDIRECT_URL)
+    GOOGLE_ISSUER = os.getenv('GOOGLE_ISSUER', 'https://accounts.google.com')
+    GOOGLE_ALLOWED_DOMAINS = [domain.strip() for domain in os.getenv('GOOGLE_ALLOWED_DOMAINS', '').split(',') if domain.strip()]
+
+    # Rate Limiting
+    RATE_LIMIT_MAX = int(os.getenv('RATE_LIMIT_MAX', '100'))
+    RATE_LIMIT_WINDOW = os.getenv('RATE_LIMIT_WINDOW', '1m')
+
+    # Socket.IO
+    SOCKET_IO_PATH = os.getenv('SOCKET_IO_PATH', '/socket.io')
+    SOCKET_IO_PING_INTERVAL = int(os.getenv('SOCKET_IO_PING_INTERVAL', '25000'))
+    SOCKET_IO_PING_TIMEOUT = int(os.getenv('SOCKET_IO_PING_TIMEOUT', '20000'))
+
+    # Security
+    BCRYPT_SALT_ROUNDS = int(os.getenv('BCRYPT_SALT_ROUNDS', '12'))
+
+    # Sanity Media Storage (10 instances, round-robin)
+    SANITY_INSTANCES = []
+    for i in range(1, 11):
+        pid = os.getenv(f'SANITY_{i}_PROJECT_ID', '')
+        if pid:
+            SANITY_INSTANCES.append({
+                'index': i,
+                'project_id': pid,
+                'token': os.getenv(f'SANITY_{i}_TOKEN', ''),
+                'dataset': os.getenv(f'SANITY_{i}_DATASET', 'production'),
+            })
+    SANITY_BACKUP_DIR = os.getenv('SANITY_BACKUP_DIR', 'backups/sanity')
+
+    @property
+    def is_production(self):
+        return self.NODE_ENV == 'production'
+
+    @property
+    def is_development(self):
+        return self.NODE_ENV == 'development'
+
+    @property
+    def is_test(self):
+        return self.NODE_ENV == 'test'
+
+    @property
+    def SQLALCHEMY_DATABASE_URI(self):
+        url = self.DATABASE_URL
+        if url.startswith('file:'):
+            # Convert Prisma SQLite URL to SQLAlchemy URL
+            db_path = url.replace('file:', '').replace('./', '')
+            return f'sqlite:///{os.path.join(os.path.dirname(os.path.dirname(__file__)), "..", "prisma", db_path)}'
+        return url
+
+    @property
+    def SQLALCHEMY_TRACK_MODIFICATIONS(self):
+        return False
+
+
+config = Config()

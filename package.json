@@ -1,0 +1,23 @@
+{
+  "name": "chat-platform-backend",
+  "version": "1.0.0",
+  "description": "Chat platform backend runtime",
+  "main": "dist/main.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node dist/main.js",
+    "prisma:generate": "prisma generate --schema ../neon-postgresql/prisma/schema.prisma",
+    "prisma:deploy": "prisma migrate deploy --schema ../neon-postgresql/prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.22.0",
+    "fastify": "^5.1.0",
+    "socket.io": "^4.8.1",
+    "ioredis": "^5.4.1",
+    "jsonwebtoken": "^9.0.2",
+    "uuid": "^10.0.0",
+    "zod": "^3.23.8",
+    "dotenv": "^16.6.1"
+  },
+  "engines": { "node": ">=22.0.0" }
+}
