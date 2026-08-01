@@ -1,0 +1,38 @@
+@import "./variables.css";
+
+/* Inter is loaded via <link> in each HTML <head> for non-blocking font loading.
+   A system-font fallback is used below so text renders instantly (FOUT). */
+
+* { box-sizing:border-box; }
+html { min-height:100%; background:var(--bg); color-scheme:dark light; }
+body { min-height:100dvh; margin:0; color:var(--text); background:radial-gradient(1000px circle at 10% -10%, var(--accent-soft), transparent 40%), var(--bg); font:400 14px/1.5 var(--font); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; letter-spacing:-0.011em; overflow:hidden; }
+button,input,textarea { font:inherit; }
+button,a { -webkit-tap-highlight-color:transparent; }
+button { cursor:pointer; border:0; }
+button:disabled { cursor:not-allowed; opacity:.5; }
+a { color:inherit; text-decoration:none; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+[hidden] { display:none!important; }
+
+h1,h2,h3,p { margin:0; }
+h1 { font-size:1.4rem; font-weight:700; letter-spacing:-0.025em; }
+h2 { font-size:1.1rem; font-weight:600; letter-spacing:-0.015em; }
+
+.eyebrow { color:var(--accent); font-size:.7rem; font-weight:800; letter-spacing:.12em; text-transform:uppercase; }
+.button { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; border:1px solid var(--accent); border-radius:12px; padding:.62rem 1.1rem; color:var(--accent-ink); background:var(--accent); font-weight:600; font-size:.875rem; transition:all .2s cubic-bezier(0.16, 1, 0.3, 1); box-shadow:0 2px 8px color-mix(in srgb, var(--accent) 25%, transparent); }
+.button:hover { background:var(--accent-strong); border-color:var(--accent-strong); box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 35%,transparent); transform:translateY(-1px); }
+.button:active { transform:translateY(0) scale(0.98); }
+.button-secondary { color:var(--text); border-color:var(--line-strong); background:var(--surface-2); box-shadow:none; }
+.button-secondary:hover { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--surface-2)); }
+.button-ghost { color:var(--text); border-color:var(--line); background:transparent; box-shadow:none; }
+.button-ghost:hover { border-color:var(--line-strong); background:var(--surface-2); }
+.button-small { padding:.4rem .75rem; font-size:.8rem; border-radius:9px; }
+.text-button { border:0; padding:.35rem .6rem; color:var(--muted); background:none; font-weight:600; border-radius:8px; transition:color .18s, background .18s; }
+.text-button:hover { color:var(--text); background:var(--surface-2); }
+.empty-copy { color:var(--muted); padding:.6rem 0; font-size:.875rem; }
+
+/* Anti-slop custom scrollbar */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--line-strong); border-radius:99px; }
+::-webkit-scrollbar-thumb:hover { background:var(--muted); }

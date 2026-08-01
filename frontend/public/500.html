@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#e11d48">
+  <meta name="robots" content="noindex">
+  <title>Something went wrong · Mingle</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/animations.css">
+  <link rel="stylesheet" href="css/responsive.css">
+</head>
+<body data-page="error">
+  <main class="page-shell">
+    <section class="page-panel narrow-panel">
+      <p class="eyebrow">500</p>
+      <h1 class="not-found-title">Something broke on our side.</h1>
+      <p class="empty-copy">An unexpected error occurred while loading the page. Your conversations are safe — please try again.</p>
+      <div class="error-actions">
+        <button class="button" id="retry-button" type="button">Try again</button>
+        <a class="button button-secondary" href="chat.html">Back to chats</a>
+      </div>
+      <p id="error-detail" class="form-help" hidden></p>
+    </section>
+  </main>
+  <script type="module" src="/js/error-page.js"></script>
+</body>
+</html>

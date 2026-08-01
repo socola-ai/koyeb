@@ -1,0 +1,19 @@
+{
+  "name": "mingle-vanilla-frontend",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Mingle chat platform frontend — optimized for Cloudflare Pages",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --config vite-build.config.mjs",
+    "preview": "vite preview",
+    "audit": "vite build --mode production && npx vite-bundle-visualizer --output dist/bundle-report.html"
+  },
+  "dependencies": {
+    "socket.io-client": "^4.7.5"
+  },
+  "devDependencies": {
+    "vite": "^5.4.10"
+  }
+}

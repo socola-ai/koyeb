@@ -17,3 +17,8 @@ tmp_storage_check.py
 node_modules/
 dist/
 build/
+
+# Frontend build artifacts
+frontend/node_modules/
+frontend/dist/
+frontend/.next/

@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d8f69"><meta name="description" content="Manage your Mingle account, theme, and security settings."><title>Settings · Mingle</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/layout.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/animations.css"><link rel="stylesheet" href="css/responsive.css"></head><body data-page="settings"><main class="app-shell"><nav class="rail" aria-label="Main navigation"><a class="brand" href="chat.html" aria-label="Mingle home">M</a><div class="rail-nav"><a href="chat.html">Chat</a><a href="friends.html">People</a></div><div class="rail-footer"><button id="notification-button">Alerts <span id="notification-count" hidden></span></button><a href="settings.html" aria-current="page">Settings</a></div></nav>
+<main class="page-shell page-content"><section class="page-panel">
+<header><div><p class="eyebrow">Preferences & Identity</p><h1>Settings</h1></div></header>
+<nav class="settings-tabs" role="tablist" aria-label="Settings sections">
+<button class="settings-tab active" role="tab" aria-selected="true" aria-controls="panel-account" data-tab="account">Account</button>
+<button class="settings-tab" role="tab" aria-selected="false" aria-controls="panel-theme" data-tab="theme">Theme</button>
+<button class="settings-tab" role="tab" aria-selected="false" aria-controls="panel-security" data-tab="security">Security</button>
+</nav>
+<div class="settings-panels">
+<section id="panel-account" class="settings-panel active" role="tabpanel">
+<header class="settings-card-header"><h2>Profile Settings</h2><p>Update your personal information and how others see you.</p></header>
+<form id="profile-form" class="form-grid">
+<label>Display name<input name="displayName" required maxlength="50" placeholder="Your display name"></label>
+<label>Username<input id="username" name="username" required minlength="3" maxlength="20" pattern="[a-z0-9_]+" placeholder="username"><span id="username-status" class="form-help"></span></label>
+<label>Avatar URL<input name="avatar" type="url" placeholder="https://example.com/avatar.jpg"></label>
+<label>Bio<textarea name="bio" maxlength="500" placeholder="Tell people a little bit about yourself..."></textarea></label>
+<button class="button" type="submit">Save Profile</button>
+</form>
+</section>
+<section id="panel-theme" class="settings-panel" role="tabpanel" hidden>
+<header class="settings-card-header"><h2>Appearance</h2><p>Customize theme colors and visual contrast.</p></header>
+<div class="settings-row"><div><b>Theme Palette</b><p>Choose your preferred color accent and light/dark tone.</p></div></div>
+<div class="theme-picker">
+<button class="button button-ghost button-small" data-theme="light">Light</button>
+<button class="button button-ghost button-small" data-theme="dark">Dark (Black)</button>
+<button class="button button-ghost button-small" data-theme="amber">Amber</button>
+<button class="button button-ghost button-small" data-theme="blue">Blue</button>
+<button class="button button-ghost button-small" data-theme="gray">Gray</button>
+<button class="button button-ghost button-small" data-theme="lime">Lime</button>
+<button class="button button-ghost button-small" data-theme="olive">Olive</button>
+<button class="button button-ghost button-small" data-theme="lavender">Lavender</button>
+<button class="button button-ghost button-small" data-theme="pink">Pink</button>
+<button class="button button-ghost button-small" data-theme="softblue">Soft Blue</button>
+<button class="button button-ghost button-small" data-theme="system">System</button>
+</div>
+</section>
+<section id="panel-security" class="settings-panel" role="tabpanel" hidden>
+<header class="settings-card-header"><h2>Account & Security</h2><p>Manage your login sessions and sign out options.</p></header>
+<div class="settings-row"><div><b>Sign Out</b><p>Sign out of your active session on this browser.</p></div><button id="logout" class="button button-ghost">Sign out</button></div>
+<div class="settings-row"><div><b>Sign Out Everywhere</b><p>Revoke all active sessions on all devices.</p></div><button id="logout-all" class="button button-ghost">Sign out all devices</button></div>
+</section>
+</div>
+</section></main></main>
+<div id="notification-dialog" class="modal-layer" hidden></div>
+<div id="toast-region" class="toast-region"></div>
+<script type="module" src="js/main.js"></script></body></html>

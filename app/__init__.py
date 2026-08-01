@@ -1,6 +1,8 @@
 """
 FastAPI application factory with lifespan events, security headers,
 request ID middleware, and proper async startup/shutdown.
+
+Serves both the API and the frontend static files (ALL-IN RAILWAY).
 """
 
 import os
@@ -10,7 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse, HTMLResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.config import config
@@ -32,7 +34,7 @@ from slowapi.errors import RateLimitExceeded
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting Chat Platform Backend (FastAPI) on Koyeb...")
+    logger.info("Starting Chat Platform Backend (FastAPI) on Railway...")
     try:
         await db.create_all()
         logger.info("Database tables verified/created")
@@ -118,11 +120,13 @@ def create_app():
     app.add_exception_handler(Exception, generic_exception_handler)
 
     # upload_dir = koyeb/app/storage/fastapi-uploads (local) or /app/app/storage/fastapi-uploads (Docker)
-    # This must match the path used by storage/providers.py and storage/manager.py
     upload_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage", "fastapi-uploads")
     os.makedirs(upload_dir, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
 
+    # ============================================================
+    # API Routes
+    # ============================================================
     app.include_router(auth_router, prefix="/api/auth")
     app.include_router(users_router, prefix="/api/users")
     app.include_router(friends_router, prefix="/api/friends")
@@ -156,6 +160,49 @@ def create_app():
     async def root_liveness():
         return {"status": "alive", "pid": os.getpid()}
 
+    # ============================================================
+    # WebSocket (Socket.IO)
+    # ============================================================
     app.mount("/socket.io", socket_app)
-    logger.info("Chat Platform Backend (FastAPI) configured for Koyeb")
+
+    # ============================================================
+    # Frontend Static Files (ALL-IN RAILWAY)
+    # Serve the Vite-built frontend from frontend/dist
+    # ============================================================
+    frontend_dist = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
+    if os.path.isdir(frontend_dist):
+        # Serve static assets (CSS, JS, images)
+        assets_dir = os.path.join(frontend_dist, "assets")
+        if os.path.isdir(assets_dir):
+            app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend-assets")
+
+        # SPA routing fallback — serve index.html for all non-API, non-socket routes
+        @app.get("/{path:path}")
+        async def spa_fallback(path: str):
+            # Don't intercept API or socket.io routes
+            if path.startswith("api/") or path.startswith("socket.io") or path.startswith("uploads/"):
+                return JSONResponse(status_code=404, content={"success": False, "error": {"code": "NOT_FOUND", "message": "Not found"}})
+
+            # Try to serve the exact file
+            file_path = os.path.join(frontend_dist, path)
+            if os.path.isfile(file_path):
+                return FileResponse(file_path)
+
+            # Try .html extension (clean URLs: /login -> /login.html)
+            html_path = os.path.join(frontend_dist, f"{path}.html")
+            if os.path.isfile(html_path):
+                return FileResponse(html_path)
+
+            # SPA fallback: return index.html for client-side routing
+            index_path = os.path.join(frontend_dist, "index.html")
+            if os.path.isfile(index_path):
+                return FileResponse(index_path)
+
+            return JSONResponse(status_code=404, content={"success": False, "error": {"code": "NOT_FOUND", "message": "Not found"}})
+
+        logger.info(f"Frontend static files served from {frontend_dist}")
+    else:
+        logger.warning(f"Frontend dist not found at {frontend_dist} — frontend will not be served")
+
+    logger.info("Chat Platform Backend (FastAPI) configured for Railway (ALL-IN)")
     return app
