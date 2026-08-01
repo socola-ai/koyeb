@@ -38,6 +38,7 @@ class User(Base):
     email_verified = Column('emailVerified', Boolean, default=False, server_default='false')
     is_active = Column('isActive', Boolean, default=True, server_default='true')
     role = Column(String(20), default='USER', server_default='USER')
+    token_version = Column('tokenVersion', Integer, default=0, server_default='0')
     is_online = Column('isOnline', Boolean, default=False, server_default='false')
     last_seen = Column('lastSeen', DateTime, default=datetime.utcnow)
     last_login = Column('lastLogin', DateTime, default=datetime.utcnow)

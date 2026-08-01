@@ -5,7 +5,7 @@ from app.config import config
 from app.logger import logger
 from app.errors import UnauthorizedError, ErrorCode
 from app.extensions import db
-from app.models import Session
+from app.models import Session, User
 from app.services.redis_service import redis_service
 
 
@@ -29,9 +29,20 @@ class JwtService:
         self.issuer = getattr(config, 'JWT_ISSUER', 'chat-platform')
         self.audience = getattr(config, 'JWT_AUDIENCE', 'chat-platform-client')
 
+    def _get_token_version(self, user_id):
+        """Get the current token version for a user (for invalidation)."""
+        cached = redis_service.cache_get_sync(f'token_version:{user_id}')
+        if cached is not None:
+            return int(cached)
+        user = User.query.filter_by(id=user_id).first()
+        version = getattr(user, 'token_version', 0) if user else 0
+        redis_service.cache_set_sync(f'token_version:{user_id}', version, 3600)
+        return version
+
     def generate_tokens(self, user_id, email, username, device_info=None, ip_address=None, role='USER', provider='google'):
-        """Generate access and refresh tokens."""
+        """Generate access and refresh tokens with token version for revocation."""
         token_id = str(uuid_module.uuid4())
+        token_version = self._get_token_version(user_id)
 
         access_seconds = self._parse_expiry_to_seconds(self.access_expires_in)
         refresh_seconds = self._parse_expiry_to_seconds(self.refresh_expires_in)
@@ -45,6 +56,7 @@ class JwtService:
             'type': 'access',
             'role': role,
             'provider': provider,
+            'tokenVersion': token_version,
             'iss': self.issuer,
             'aud': self.audience,
             'iat': int(now.timestamp()),
@@ -59,6 +71,7 @@ class JwtService:
             'type': 'refresh',
             'role': role,
             'provider': provider,
+            'tokenVersion': token_version,
             'iss': self.issuer,
             'aud': self.audience,
             'iat': int(now.timestamp()),
@@ -92,7 +105,7 @@ class JwtService:
         refresh_ttl = int((expires_at - datetime.utcnow()).total_seconds())
         redis_service.set_session_sync(
             token_id,
-            {'userId': user_id, 'email': email, 'username': username, 'refreshToken': refresh_token},
+            {'userId': user_id, 'email': email, 'username': username, 'refreshToken': refresh_token, 'sessionId': session.id},
             refresh_ttl,
         )
 

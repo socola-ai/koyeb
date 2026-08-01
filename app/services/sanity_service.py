@@ -8,7 +8,7 @@ from app.config import config
 from app.logger import logger
 
 # Local fallback storage when Sanity is unavailable
-LOCAL_UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "storage", "fastapi-uploads")
+LOCAL_UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "storage", "fastapi-uploads")
 
 # Max upload size: 100 MB (fastapi route) / 60 MB (sanity files asset)
 MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024

@@ -67,6 +67,13 @@ def build_result(success: bool, **data: Any) -> Dict[str, Any]:
 
 
 def build_public_url(path: str) -> str:
+    # In production (Koyeb), use the public CLIENT_URL or PUBLIC_URL env var
+    public_url = os.getenv('PUBLIC_URL', '').strip().rstrip('/')
+    if not public_url:
+        public_url = str(getattr(config, 'CLIENT_URL', '')).strip().rstrip('/')
+    if public_url:
+        return f'{public_url}{path}'
+    # Fallback for local development
     host = str(getattr(config, 'HOST', 'localhost'))
     port = str(getattr(config, 'PORT', '3000'))
     if host in {'0.0.0.0', '::'}:

@@ -1,0 +1,60 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chatuser
+      POSTGRES_PASSWORD: chatpassword
+      POSTGRES_DB: chatplatform
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chatuser']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://chatuser:chatpassword@postgres:5432/chatplatform?schema=public
+      UPSTASH_REDIS_REST_URL: https://your-instance.upstash.io
+      UPSTASH_REDIS_REST_TOKEN: your-upstash-rest-token
+      NODE_ENV: development
+      PORT: '3000'
+      HOST: '0.0.0.0'
+      STORAGE_PROVIDER: sanity
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - app_uploads:/app/app/storage/fastapi-uploads
+      - app_backups:/app/backups/sanity
+volumes:
+  postgres_data:
+  redis_data:
+  app_uploads:
+  app_backups:

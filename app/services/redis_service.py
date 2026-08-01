@@ -1,377 +1,379 @@
-"""Async Redis service optimized for Upstash Redis."""
+"""
+Redis service — Upstash Redis REST API only.
+
+This module replaces the old redis.asyncio-based service with an
+Upstash REST API client. It maintains the EXACT same interface that
+all existing modules (socket_module, jwt_service, user_service, health
+routes, app/__init__) depend on.
+
+NO redis:// connections. NO redis.asyncio. NO aioredis. NO redis-py.
+ONLY Upstash REST API via HTTP.
+
+Environment variables:
+    UPSTASH_REDIS_REST_URL
+    UPSTASH_REDIS_REST_TOKEN
+"""
+
+from __future__ import annotations
+
 import asyncio
 import json
 import time
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 from app.config import config
 from app.logger import logger
-
-try:
-    import redis.asyncio as aioredis
-    REDIS_AVAILABLE = True
-except ImportError:  # pragma: no cover - exercised when redis is unavailable
-    aioredis = None
-    REDIS_AVAILABLE = False
+from app.core.redis import get_redis
 
 
 class RedisService:
-    def __init__(self):
-        self.client = None
-        self.publisher = None
-        self.subscriber = None
-        self.pubsub = None
-        self.connected = False
-        self.pubsub_handlers = {}
-        self._subscribed_channels = set()
-        self._pubsub_task = None
-        self._prefix = getattr(config, "REDIS_KEY_PREFIX", "mingle:")
-        self._connect()
+    """
+    Drop-in replacement for the old redis.asyncio-based RedisService.
 
-    def _k(self, key):
+    All public methods preserve the same signatures and return types.
+    Internally delegates to the UpstashRedisClient singleton.
+    """
+
+    def __init__(self):
+        self._redis = get_redis()
+        self._prefix = self._redis.prefix
+        self.connected = False
+        self.pubsub_handlers: Dict[str, set] = {}
+        self._subscribed_channels: set = set()
+        self._pubsub_task: Optional[asyncio.Task] = None
+
+    # -- key helper ---------------------------------------------------------
+
+    def _k(self, key: str) -> str:
         return f"{self._prefix}{key}"
 
-    def _build_kwargs(self):
-        if config.REDIS_URL:
-            kw = {"url": config.REDIS_URL, "decode_responses": True}
-        else:
-            kw = {"host": config.REDIS_HOST or "localhost", "port": config.REDIS_PORT, "decode_responses": True}
-            if config.REDIS_PASSWORD:
-                kw["password"] = config.REDIS_PASSWORD
-
-        kw["socket_timeout"] = getattr(config, "REDIS_TIMEOUT", 5)
-        kw["socket_connect_timeout"] = getattr(config, "REDIS_TIMEOUT", 5)
-        kw["retry_on_timeout"] = True
-        kw["health_check_interval"] = getattr(config, "REDIS_HEALTH_INTERVAL", 30)
-        kw["max_connections"] = getattr(config, "REDIS_MAX_CONNECTIONS", 10)
-
-        if config.REDIS_URL and config.REDIS_URL.startswith("rediss://"):
-            kw["ssl"] = True
-
-        return kw
+    # -- lifecycle ----------------------------------------------------------
 
     def _connect(self):
-        if not REDIS_AVAILABLE or aioredis is None:
-            return
-        try:
-            kw = self._build_kwargs()
-            if config.REDIS_URL:
-                kw.pop('url', None)
-                self.client = aioredis.from_url(config.REDIS_URL, **kw)
-            else:
-                self.client = aioredis.Redis(**kw)
-            self.publisher = self.client
-            self.subscriber = self.client
-            self.connected = True
-            logger.info("[OK] Redis initialized for Upstash")
-        except Exception as exc:  # pragma: no cover - connection bootstrap
-            self.connected = False
-            logger.error(f"Redis init failed: {exc}")
+        """Sync init — just marks as available; real connection is lazy."""
+        self.connected = self._redis.available
 
-    async def connect(self):
-        if self.client is None or self.publisher is None or self.subscriber is None:
-            self._connect()
-        if not self.connected or self.client is None:
-            return False
+    async def connect(self) -> bool:
+        """Async connect — validates Upstash REST connectivity."""
+        result = await self._redis.connect()
+        self.connected = result
+        return result
 
-        max_retries = getattr(config, "REDIS_MAX_RETRIES", 3)
-        for attempt in range(max_retries):
-            try:
-                await self.client.ping()
-                self.connected = True
-                return True
-            except Exception as exc:
-                self.connected = False
-                logger.warning(f"Redis ping {attempt + 1}/{max_retries} failed: {exc}")
-                if attempt < max_retries - 1:
-                    await asyncio.sleep(min(2, attempt + 1))
-        return False
-
-    async def disconnect(self):
-        try:
-            if self.pubsub is not None:
-                await self.pubsub.close()
-        except Exception as exc:
-            logger.warning(f"Redis pubsub close failed: {exc}")
-        finally:
-            self.pubsub = None
-
-        for client in (self.client, self.publisher, self.subscriber):
-            if client is None:
-                continue
-            try:
-                await client.aclose()
-            except Exception as exc:
-                logger.warning(f"Redis client close failed: {exc}")
-
-        self.client = None
-        self.publisher = None
-        self.subscriber = None
+    async def disconnect(self) -> None:
+        """Disconnect from Upstash REST."""
+        await self._redis.disconnect()
         self.connected = False
         self._subscribed_channels.clear()
         self.pubsub_handlers.clear()
         self._pubsub_task = None
 
-    def is_connected(self):
+    def is_connected(self) -> bool:
         return self.connected
 
-    async def check_health(self):
-        if not self.connected or self.client is None:
-            return False
-        try:
-            return await self.client.ping() is True
-        except Exception as exc:
-            logger.warning(f"Redis health check failed: {exc}")
-            self.connected = False
-            return False
+    async def check_health(self) -> bool:
+        result = await self._redis.check_health()
+        self.connected = result
+        return result
 
-    def _run_async(self, coro):
-        try:
-            return asyncio.run(coro)
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            try:
-                return loop.run_until_complete(coro)
-            finally:
-                loop.close()
+    # -- safe wrapper -------------------------------------------------------
 
-    async def _safe(self, fn, fb=None):
-        if self.client is None:
-            await self.connect()
-            if not self.connected or self.client is None:
-                return fb
+    async def _safe(self, fn, fallback=None):
+        """Execute a coroutine, returning fallback on error."""
         try:
-            return await fn()
+            if not self._redis.available:
+                await self.connect()
+                if not self.connected:
+                    return fallback
+            result = await fn()
+            return result if result is not None else fallback
         except Exception as exc:
             logger.error(f"Redis op failed: {exc}")
             self.connected = False
-            await self.connect()
-            return fb
+            return fallback
+
+    # -- sync helper (for jwt_service which calls *_sync methods) -----------
+
+    def _run_async(self, coro):
+        try:
+            loop = asyncio.get_event_loop()
+            if loop.is_running():
+                future = asyncio.ensure_future(coro)
+                return loop.run_until_complete(asyncio.wait_for(future, timeout=self._redis._timeout))
+        except RuntimeError:
+            pass
+        return asyncio.run(coro)
+
+    # -- presence -----------------------------------------------------------
 
     async def set_user_online(self, uid, sid):
-        ttl = getattr(config, "REDIS_PRESENCE_TTL", 120)
+        ttl = int(getattr(config, "REDIS_PRESENCE_TTL", 120))
+        k = self._k
+        now = datetime.utcnow().isoformat()
 
         async def _do():
-            p = self.client.pipeline()
-            p.sadd(self._k("online:users"), str(uid))
-            p.sadd(self._k(f"user:{uid}:sockets"), str(sid))
-            p.set(self._k(f"socket:{sid}:user"), str(uid), ex=ttl)
-            p.hset(self._k(f"user:{uid}:status"), mapping={"isOnline": "true", "lastSeen": datetime.utcnow().isoformat()})
-            p.expire(self._k(f"user:{uid}:status"), ttl)
-            await p.execute()
+            await self._redis.execute_pipeline([
+                ("SADD", k("online:users"), str(uid)),
+                ("SADD", k(f"user:{uid}:sockets"), str(sid)),
+                ("SET", k(f"socket:{sid}:user"), str(uid), "EX", str(ttl)),
+                ("HSET", k(f"user:{uid}:status"), "isOnline", "true", "lastSeen", now),
+                ("EXPIRE", k(f"user:{uid}:status"), str(ttl)),
+            ])
 
         await self._safe(_do)
 
     async def set_user_offline(self, uid, sid):
-        async def _do():
-            p = self.client.pipeline()
-            p.srem(self._k(f"user:{uid}:sockets"), str(sid))
-            p.delete(self._k(f"socket:{sid}:user"))
-            await p.execute()
+        k = self._k
 
-            socket_count = await self.client.scard(self._k(f"user:{uid}:sockets"))
-            if socket_count == 0:
-                await self.client.srem(self._k("online:users"), str(uid))
-                await self.client.delete(self._k(f"user:{uid}:sockets"))
-                await self.client.hset(self._k(f"user:{uid}:status"), mapping={"isOnline": "false", "lastSeen": datetime.utcnow().isoformat()})
-                await self.client.expire(self._k(f"user:{uid}:status"), 3600)
+        async def _do():
+            await self._redis.execute_pipeline([
+                ("SREM", k(f"user:{uid}:sockets"), str(sid)),
+                ("DEL", k(f"socket:{sid}:user")),
+            ])
+            remaining = await self._redis.execute("SCARD", k(f"user:{uid}:sockets"))
+            if not remaining or int(remaining) == 0:
+                now = datetime.utcnow().isoformat()
+                await self._redis.execute_pipeline([
+                    ("SREM", k("online:users"), str(uid)),
+                    ("DEL", k(f"user:{uid}:sockets")),
+                    ("HSET", k(f"user:{uid}:status"), "isOnline", "false", "lastSeen", now),
+                    ("EXPIRE", k(f"user:{uid}:status"), "3600"),
+                ])
 
         await self._safe(_do)
 
     async def refresh_presence(self, uid, sid):
-        ttl = getattr(config, "REDIS_PRESENCE_TTL", 120)
+        ttl = int(getattr(config, "REDIS_PRESENCE_TTL", 120))
+        k = self._k
 
         async def _do():
-            p = self.client.pipeline()
-            p.expire(self._k(f"socket:{sid}:user"), ttl)
-            p.expire(self._k(f"user:{uid}:status"), ttl)
-            await p.execute()
+            await self._redis.execute_pipeline([
+                ("EXPIRE", k(f"socket:{sid}:user"), str(ttl)),
+                ("EXPIRE", k(f"user:{uid}:status"), str(ttl)),
+            ])
 
         await self._safe(_do)
 
     async def is_user_online(self, uid):
         async def _do():
-            return await self.client.sismember(self._k("online:users"), str(uid))
+            return await self._redis.execute("SISMEMBER", self._k("online:users"), str(uid))
 
         return await self._safe(_do, False)
 
     async def get_online_users(self):
         async def _do():
-            return list(await self.client.smembers(self._k("online:users")))
+            result = await self._redis.execute("SMEMBERS", self._k("online:users"))
+            return list(result) if result else []
 
         return await self._safe(_do, [])
 
     async def get_user_sockets(self, uid):
         async def _do():
-            return list(await self.client.smembers(self._k(f"user:{uid}:sockets")))
+            result = await self._redis.execute("SMEMBERS", self._k(f"user:{uid}:sockets"))
+            return list(result) if result else []
 
         return await self._safe(_do, [])
 
     async def get_user_id_by_socket(self, sid):
         async def _do():
-            return await self.client.get(self._k(f"socket:{sid}:user"))
+            result = await self._redis.execute("GET", self._k(f"socket:{sid}:user"))
+            return str(result) if result else None
 
         return await self._safe(_do, None)
 
     async def get_user_status(self, uid):
-        if not self.connected or self.client is None:
+        if not self._redis.available:
             return {"isOnline": False, "lastSeen": datetime.utcnow()}
         try:
-            status = await self.client.hgetall(self._k(f"user:{uid}:status"))
-            return {"isOnline": status.get("isOnline") == "true", "lastSeen": datetime.fromisoformat(status["lastSeen"]) if status.get("lastSeen") else datetime.utcnow()}
+            result = await self._redis.execute("HGETALL", self._k(f"user:{uid}:status"))
+            if not result or not isinstance(result, dict):
+                return {"isOnline": False, "lastSeen": datetime.utcnow()}
+            last_seen = result.get("lastSeen")
+            return {
+                "isOnline": result.get("isOnline") == "true",
+                "lastSeen": datetime.fromisoformat(last_seen) if last_seen else datetime.utcnow(),
+            }
         except Exception:
             return {"isOnline": False, "lastSeen": datetime.utcnow()}
 
+    # -- sessions -----------------------------------------------------------
+
     async def set_session(self, sid, data, ttl=None):
-        ttl = ttl or getattr(config, "REDIS_SESSION_TTL", 86400)
-        await self._safe(lambda: self.client.set(self._k(f"session:{sid}"), json.dumps(data), ex=ttl))
+        ttl = ttl or int(getattr(config, "REDIS_SESSION_TTL", 86400))
+        serialised = json.dumps(data)
+        await self._safe(lambda: self._redis.execute("SET", self._k(f"session:{sid}"), serialised, "EX", str(ttl)))
 
     def set_session_sync(self, sid, data, ttl=None):
         return self._run_async(self.set_session(sid, data, ttl))
 
     async def get_session(self, sid):
         async def _do():
-            value = await self.client.get(self._k(f"session:{sid}"))
-            return json.loads(value) if value else None
+            raw = await self._redis.execute("GET", self._k(f"session:{sid}"))
+            return json.loads(raw) if raw else None
 
         return await self._safe(_do, None)
 
     async def delete_session(self, sid):
-        await self._safe(lambda: self.client.delete(self._k(f"session:{sid}")))
+        await self._safe(lambda: self._redis.execute("DEL", self._k(f"session:{sid}")))
 
     def delete_session_sync(self, sid):
         return self._run_async(self.delete_session(sid))
 
+    # -- rate limiting ------------------------------------------------------
+
     async def check_rate_limit(self, key, limit=None, window=None):
-        limit = limit or getattr(config, "REDIS_RATE_LIMIT_MAX", 100)
-        window = window or getattr(config, "REDIS_RATE_LIMIT_WINDOW", 60)
-        if not self.connected or self.client is None:
+        limit = limit or int(getattr(config, "REDIS_RATE_LIMIT_MAX", 100))
+        window = window or int(getattr(config, "REDIS_RATE_LIMIT_WINDOW", 60))
+        if not self._redis.available:
             return {"allowed": True, "remaining": limit, "resetAt": 0}
         try:
             rk = self._k(f"ratelimit:{key}")
-            p = self.client.pipeline()
-            p.incr(rk)
-            p.expire(rk, window)
-            result = await p.execute()
-            ttl = await self.client.ttl(rk)
-            count = int(result[0]) if result else 0
-            return {"allowed": count <= limit, "remaining": max(0, limit - count), "resetAt": int(time.time() * 1000) + max(0, ttl) * 1000}
+            results = await self._redis.execute_pipeline([
+                ("INCR", rk),
+                ("EXPIRE", rk, str(window)),
+            ])
+            count = int(results[0]) if results and results[0] else 0
+            ttl_result = await self._redis.execute("TTL", rk)
+            ttl = int(ttl_result) if ttl_result and int(ttl_result) > 0 else window
+            return {
+                "allowed": count <= limit,
+                "remaining": max(0, limit - count),
+                "resetAt": int(time.time() * 1000) + ttl * 1000,
+            }
         except Exception as exc:
             logger.error(f"Rate limit failed: {exc}")
             return {"allowed": True, "remaining": limit, "resetAt": 0}
 
+    # -- message dedup ------------------------------------------------------
+
     async def check_and_set_message_dedup(self, cid, ttl=60):
         async def _do():
-            return await self.client.set(self._k(f"msg:dedup:{cid}"), "1", ex=ttl, nx=True) is not None
+            result = await self._redis.execute("SET", self._k(f"msg:dedup:{cid}"), "1", "EX", str(ttl), "NX")
+            return bool(result)
 
         return await self._safe(_do, True)
 
+    # -- typing -------------------------------------------------------------
+
     async def set_typing(self, cid, uid, ttl=None):
-        ttl = ttl or getattr(config, "REDIS_TYPING_TTL", 5)
-        await self._safe(lambda: self.client.set(self._k(f"typing:{cid}:{uid}"), "1", ex=ttl))
+        ttl = ttl or int(getattr(config, "REDIS_TYPING_TTL", 5))
+        await self._safe(lambda: self._redis.execute("SET", self._k(f"typing:{cid}:{uid}"), "1", "EX", str(ttl)))
 
     async def clear_typing(self, cid, uid):
-        await self._safe(lambda: self.client.delete(self._k(f"typing:{cid}:{uid}")))
+        await self._safe(lambda: self._redis.execute("DEL", self._k(f"typing:{cid}:{uid}")))
 
     async def get_typing_users(self, cid):
         async def _do():
             users = []
-            async for key in self.client.scan_iter(match=self._k(f"typing:{cid}:*"), count=100):
-                parts = key.split(":")
-                if len(parts) >= 4:
-                    users.append(parts[-1])
+            cursor = "0"
+            pattern = self._k(f"typing:{cid}:*")
+            while True:
+                result = await self._redis.execute("SCAN", cursor, "MATCH", pattern, "COUNT", "100")
+                if not result or not isinstance(result, list) or len(result) < 2:
+                    break
+                cursor = result[0]
+                keys = result[1]
+                for key in keys:
+                    parts = str(key).split(":")
+                    if len(parts) >= 4:
+                        users.append(parts[-1])
+                if cursor == "0":
+                    break
             return users
 
         return await self._safe(_do, [])
 
+    # -- unread counters ----------------------------------------------------
+
     async def set_unread_count(self, uid, cid, count):
-        await self._safe(lambda: self.client.hset(self._k(f"unread:{uid}"), cid, str(count)))
+        await self._safe(lambda: self._redis.execute("HSET", self._k(f"unread:{uid}"), str(cid), str(count)))
 
     async def get_unread_count(self, uid, cid):
         async def _do():
-            value = await self.client.hget(self._k(f"unread:{uid}"), cid)
-            return int(value) if value else 0
+            result = await self._redis.execute("HGET", self._k(f"unread:{uid}"), str(cid))
+            return int(result) if result else 0
 
         return await self._safe(_do, 0)
 
     async def get_all_unread_counts(self, uid):
         async def _do():
-            counts = await self.client.hgetall(self._k(f"unread:{uid}"))
-            return {key: int(value) for key, value in counts.items()}
+            result = await self._redis.execute("HGETALL", self._k(f"unread:{uid}"))
+            if not result or not isinstance(result, dict):
+                return {}
+            return {k: int(v) for k, v in result.items()}
 
         return await self._safe(_do, {})
 
     async def clear_unread_count(self, uid, cid):
-        await self._safe(lambda: self.client.hdel(self._k(f"unread:{uid}"), cid))
+        await self._safe(lambda: self._redis.execute("HDEL", self._k(f"unread:{uid}"), str(cid)))
 
-    async def publish(self, ch, msg):
-        if not self.connected or self.publisher is None:
+    # -- pub/sub (polling-based for Upstash REST) ---------------------------
+
+    async def publish(self, channel, message):
+        if not self._redis.available:
             return
         try:
-            await self.publisher.publish(self._k(f"pubsub:{ch}"), json.dumps(msg))
+            serialised = json.dumps(message)
+            await self._redis.execute("LPUSH", self._k(f"pubsub:{channel}"), serialised)
+            await self._redis.execute("EXPIRE", self._k(f"pubsub:{channel}"), "3600")
         except Exception as exc:
             logger.error(f"Publish failed: {exc}")
 
-    async def subscribe(self, ch, handler):
-        if not self.connected or self.subscriber is None:
+    async def subscribe(self, channel, handler):
+        if not self._redis.available:
             return
         try:
-            if ch not in self.pubsub_handlers:
-                self.pubsub_handlers[ch] = set()
-                if self.pubsub is None:
-                    self.pubsub = self.subscriber.pubsub()
-                if ch not in self._subscribed_channels:
-                    await self.pubsub.subscribe(self._k(f"pubsub:{ch}"))
-                    self._subscribed_channels.add(ch)
-                if self._pubsub_task is None or self._pubsub_task.done():
-                    self._pubsub_task = asyncio.create_task(self._pubsub_listener())
-            self.pubsub_handlers[ch].add(handler)
+            if channel not in self.pubsub_handlers:
+                self.pubsub_handlers[channel] = set()
+                self._subscribed_channels.add(channel)
+            self.pubsub_handlers[channel].add(handler)
+            if self._pubsub_task is None or self._pubsub_task.done():
+                self._pubsub_task = asyncio.create_task(self._pubsub_listener())
         except Exception as exc:
             logger.error(f"Subscribe failed: {exc}")
 
-    def unsubscribe(self, ch, handler=None):
+    def unsubscribe(self, channel, handler=None):
         if handler:
-            self.pubsub_handlers.get(ch, set()).discard(handler)
+            self.pubsub_handlers.get(channel, set()).discard(handler)
         else:
-            self.pubsub_handlers.pop(ch, None)
-            self._subscribed_channels.discard(ch)
+            self.pubsub_handlers.pop(channel, None)
+            self._subscribed_channels.discard(channel)
 
     async def _pubsub_listener(self):
-        if not self.pubsub:
-            return
-        try:
-            async for message in self.pubsub.listen():
-                if message.get("type") != "message":
-                    continue
-                channel = message.get("channel")
-                if not isinstance(channel, str):
-                    channel = channel.decode("utf-8") if channel else ""
-                log = channel.replace(self._prefix + "pubsub:", "") if isinstance(channel, str) else channel
-                try:
-                    parsed = json.loads(message.get("data"))
-                    for handler in self.pubsub_handlers.get(log, set()):
+        """Polling-based pub/sub listener for Upstash REST."""
+        while self._redis.available and self.pubsub_handlers:
+            try:
+                for channel in list(self._subscribed_channels):
+                    key = self._k(f"pubsub:{channel}")
+                    while True:
+                        raw = await self._redis.execute("RPOP", key)
+                        if not raw:
+                            break
                         try:
-                            if asyncio.iscoroutinefunction(handler):
-                                await handler(parsed)
-                            else:
-                                handler(parsed)
-                        except Exception as exc:
-                            logger.error(f"Pub/sub handler error: {exc}")
-                except Exception as exc:
-                    logger.error(f"Pub/sub parse error: {exc}")
-        except Exception as exc:
-            logger.error(f"Pub/Sub listener error: {exc}")
-        finally:
-            self._pubsub_task = None
-            if self.connected:
-                await asyncio.sleep(2)
-                if self.connected:
-                    self._pubsub_task = asyncio.create_task(self._pubsub_listener())
+                            message = json.loads(raw)
+                            for handler in self.pubsub_handlers.get(channel, set()):
+                                try:
+                                    if asyncio.iscoroutinefunction(handler):
+                                        await handler(message)
+                                    else:
+                                        handler(message)
+                                except Exception as exc:
+                                    logger.error(f"Pub/sub handler error: {exc}")
+                        except (json.JSONDecodeError, TypeError) as exc:
+                            logger.error(f"Pub/sub parse error: {exc}")
+            except asyncio.CancelledError:
+                break
+            except Exception as exc:
+                logger.error(f"Pub/Sub listener error: {exc}")
+            await asyncio.sleep(0.5)
+        self._pubsub_task = None
+
+    # -- cache --------------------------------------------------------------
 
     async def cache_get(self, key):
         async def _do():
-            value = await self.client.get(self._k(f"cache:{key}"))
-            return json.loads(value) if value else None
+            raw = await self._redis.execute("GET", self._k(f"cache:{key}"))
+            return json.loads(raw) if raw else None
 
         return await self._safe(_do, None)
 
@@ -379,30 +381,41 @@ class RedisService:
         return self._run_async(self.cache_get(key))
 
     async def cache_set(self, key, val, ttl=None):
-        ttl = ttl or getattr(config, "REDIS_CACHE_TTL", 300)
-        await self._safe(lambda: self.client.set(self._k(f"cache:{key}"), json.dumps(val), ex=ttl))
+        ttl = ttl or int(getattr(config, "REDIS_CACHE_TTL", 300))
+        serialised = json.dumps(val)
+        await self._safe(lambda: self._redis.execute("SET", self._k(f"cache:{key}"), serialised, "EX", str(ttl)))
 
     def cache_set_sync(self, key, val, ttl=None):
         return self._run_async(self.cache_set(key, val, ttl))
 
     async def cache_delete(self, key):
-        await self._safe(lambda: self.client.delete(self._k(f"cache:{key}")))
+        await self._safe(lambda: self._redis.execute("DEL", self._k(f"cache:{key}")))
 
     def cache_delete_sync(self, key):
         return self._run_async(self.cache_delete(key))
 
-    async def cache_invalidate_pattern(self, pat):
+    async def cache_invalidate_pattern(self, pattern):
         async def _do():
-            keys = []
-            async for key in self.client.scan_iter(match=self._k(f"cache:{pat}"), count=100):
-                keys.append(key)
-            if keys:
-                await self.client.delete(*keys)
+            deleted = 0
+            cursor = "0"
+            full_pattern = self._k(f"cache:{pattern}")
+            while True:
+                result = await self._redis.execute("SCAN", cursor, "MATCH", full_pattern, "COUNT", "100")
+                if not result or not isinstance(result, list) or len(result) < 2:
+                    break
+                cursor = result[0]
+                keys = result[1]
+                if keys:
+                    await self._redis.execute("DEL", *keys)
+                    deleted += len(keys)
+                if cursor == "0":
+                    break
+            return deleted
 
-        await self._safe(_do)
+        return await self._safe(_do, 0)
 
-    def cache_invalidate_pattern_sync(self, pat):
-        return self._run_async(self.cache_invalidate_pattern(pat))
+    def cache_invalidate_pattern_sync(self, pattern):
+        return self._run_async(self.cache_invalidate_pattern(pattern))
 
     async def cache_get_or_set(self, key, factory, ttl=None):
         cached = await self.cache_get(key)
@@ -411,7 +424,7 @@ class RedisService:
         lock_key = self._k(f"cache_lock:{key}")
 
         async def _lock():
-            return await self.client.set(lock_key, "1", ex=10, nx=True)
+            return await self._redis.execute("SET", lock_key, "1", "EX", "10", "NX")
 
         got = await self._safe(_lock, False)
         if got:
@@ -420,47 +433,53 @@ class RedisService:
                 await self.cache_set(key, value, ttl)
                 return value
             finally:
-                await self._safe(lambda: self.client.delete(lock_key))
+                await self._safe(lambda: self._redis.execute("DEL", lock_key))
         else:
             await asyncio.sleep(0.1)
             return await self.cache_get(key)
 
+    # -- notification queue -------------------------------------------------
+
     async def enqueue_notification(self, nid, data, ttl=None):
-        ttl = ttl or getattr(config, "REDIS_NOTIFICATION_QUEUE_TTL", 3600)
+        ttl = ttl or int(getattr(config, "REDIS_NOTIFICATION_QUEUE_TTL", 3600))
+        serialised = json.dumps({"id": nid, "data": data})
 
         async def _do():
-            p = self.client.pipeline()
-            p.lpush(self._k("notification:queue"), json.dumps({"id": nid, "data": data}))
-            p.expire(self._k("notification:queue"), ttl)
-            await p.execute()
+            await self._redis.execute_pipeline([
+                ("LPUSH", self._k("notification:queue"), serialised),
+                ("EXPIRE", self._k("notification:queue"), str(ttl)),
+            ])
 
         await self._safe(_do)
 
     async def dequeue_notification(self):
         async def _do():
-            value = await self.client.rpop(self._k("notification:queue"))
-            return json.loads(value) if value else None
+            raw = await self._redis.execute("RPOP", self._k("notification:queue"))
+            return json.loads(raw) if raw else None
 
         return await self._safe(_do, None)
 
     async def get_notification_queue_size(self):
         async def _do():
-            return await self.client.llen(self._k("notification:queue"))
+            result = await self._redis.execute("LLEN", self._k("notification:queue"))
+            return int(result) if result else 0
 
         return await self._safe(_do, 0)
 
+    # -- upload progress ----------------------------------------------------
+
     async def set_upload_progress(self, uid, prog, ttl=300):
-        await self._safe(lambda: self.client.set(self._k(f"upload:{uid}:progress"), str(prog), ex=ttl))
+        await self._safe(lambda: self._redis.execute("SET", self._k(f"upload:{uid}:progress"), str(prog), "EX", str(ttl)))
 
     async def get_upload_progress(self, uid):
         async def _do():
-            value = await self.client.get(self._k(f"upload:{uid}:progress"))
-            return float(value) if value else 0
+            result = await self._redis.execute("GET", self._k(f"upload:{uid}:progress"))
+            return float(result) if result else 0
 
         return await self._safe(_do, 0)
 
     async def delete_upload_progress(self, uid):
-        await self._safe(lambda: self.client.delete(self._k(f"upload:{uid}:progress")))
+        await self._safe(lambda: self._redis.execute("DEL", self._k(f"upload:{uid}:progress")))
 
 
 redis_service = RedisService()

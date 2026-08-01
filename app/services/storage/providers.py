@@ -27,7 +27,7 @@ class LocalStorageAdapter(BaseStorageAdapter):
     name = 'local'
 
     def __init__(self, base_dir: Optional[str] = None, public_prefix: Optional[str] = None):
-        self.base_dir = base_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'storage', 'fastapi-uploads')
+        self.base_dir = base_dir or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'storage', 'fastapi-uploads')
         self.public_prefix = public_prefix or '/uploads'
 
     def upload_bytes(self, file_bytes: bytes, mime_type: Optional[str], filename: Optional[str], metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:

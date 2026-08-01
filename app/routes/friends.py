@@ -40,6 +40,7 @@ async def unblock(bid: str, user=Depends(get_current_user)):
     friend_service.unblock_user(user["id"], bid)
     return send_success(None, 200, "Unblocked")
 
+@router.get("")
 @router.get("/")
 async def list_friends(user=Depends(get_current_user)):
     result = friend_service.get_friends(user["id"])

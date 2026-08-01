@@ -16,8 +16,7 @@ alembic==1.14.0
 psycopg2-binary==2.9.10
 aiosqlite==0.20.0
 
-# Redis (Upstash â€” async)
-redis[hiredis]==5.2.1
+# Redis (Upstash REST API — no redis-py needed, uses httpx)
 
 # JWT
 PyJWT==2.10.1

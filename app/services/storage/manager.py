@@ -24,7 +24,7 @@ class QuotaManager:
 class StorageManager:
     def __init__(self):
         self.quota_manager = QuotaManager()
-        self._manifest_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), 'storage', 'fastapi-uploads', 'storage_manifest.json')
+        self._manifest_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'storage', 'fastapi-uploads', 'storage_manifest.json')
         self._manifest: Dict[str, Dict[str, Any]] = {}
         self._load_manifest()
         self._adapters: List[BaseStorageAdapter] = []
@@ -106,11 +106,21 @@ class StorageManager:
     def _adapter_for_name(self, provider: str) -> Optional[BaseStorageAdapter]:
         provider = (provider or '').lower()
         if provider == 'sanity':
-            return self._adapters[0] if self._adapters else None
+            # Find the first configured Sanity adapter
+            for adapter in self._adapters:
+                if adapter.name == 'sanity':
+                    return adapter
+            return None
         if provider == 'cloud':
-            return self._adapters[-2] if len(self._adapters) >= 2 else None
+            for adapter in self._adapters:
+                if adapter.name == 'cloud':
+                    return adapter
+            return None
         if provider == 'local':
-            return self._adapters[-1] if self._adapters else None
+            for adapter in self._adapters:
+                if adapter.name == 'local':
+                    return adapter
+            return None
         return None
 
     def delete_asset(self, asset_id: str) -> Dict[str, Any]:
@@ -120,7 +130,16 @@ class StorageManager:
         provider = str(entry.get('provider') or 'local').lower()
         adapter = None
         if provider == 'sanity':
-            adapter = SanityStorageAdapter({'project_id': None, 'token': None, 'dataset': 'production', 'index': entry.get('provider_account_id')})
+            # Look up the actual Sanity instance by its index (stored in manifest)
+            instance_index = entry.get('provider_account_id')
+            instance = None
+            for inst in getattr(config, 'SANITY_INSTANCES', []) or []:
+                if inst.get('index') == instance_index:
+                    instance = inst
+                    break
+            if not instance:
+                return build_result(False, error=f'Sanity instance {instance_index} is no longer configured')
+            adapter = SanityStorageAdapter(instance)
         elif provider == 'cloud':
             adapter = CloudStorageAdapter()
         else:

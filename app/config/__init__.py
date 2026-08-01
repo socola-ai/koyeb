@@ -47,8 +47,13 @@ class Config:
     DB_POOL_RECYCLE = int(os.getenv('DB_POOL_RECYCLE', '1800'))
     DB_POOL_PRE_PING = os.getenv('DB_POOL_PRE_PING', 'true').lower() in ('1', 'true', 'yes')
 
-    REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379')
-    REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+    # Upstash Redis REST API (the only supported Redis backend)
+    UPSTASH_REDIS_REST_URL = os.getenv('UPSTASH_REDIS_REST_URL', '')
+    UPSTASH_REDIS_REST_TOKEN = os.getenv('UPSTASH_REDIS_REST_TOKEN', '')
+
+    # Legacy Redis config (kept for TTL/prefix settings, NOT for connections)
+    REDIS_URL = os.getenv('REDIS_URL', '')
+    REDIS_HOST = os.getenv('REDIS_HOST', '')
     REDIS_PORT = int(os.getenv('REDIS_PORT', '6379'))
     REDIS_PASSWORD = os.getenv('REDIS_PASSWORD', '')
     REDIS_TIMEOUT = int(os.getenv('REDIS_TIMEOUT', '5'))
@@ -88,15 +93,20 @@ class Config:
     SOCKET_IO_PING_INTERVAL = int(os.getenv('SOCKET_IO_PING_INTERVAL', '25000'))
     SOCKET_IO_PING_TIMEOUT = int(os.getenv('SOCKET_IO_PING_TIMEOUT', '20000'))
 
+    # Storage Provider: 'sanity' (default, round-robin) or 'local'
+    STORAGE_PROVIDER = os.getenv('STORAGE_PROVIDER', 'sanity')
+
+    # Sanity Media Storage (up to 14 instances, round-robin with auto-failover)
+    # .env format: SANITY_PROJECT_ID1, SANITY_API_TOKEN1, SANITY_DATASET1, etc.
     SANITY_INSTANCES = []
-    for i in range(1, 11):
-        pid = os.getenv(f'SANITY_{i}_PROJECT_ID', '')
+    for i in range(1, 15):
+        pid = os.getenv(f'SANITY_PROJECT_ID{i}', '')
         if pid:
             SANITY_INSTANCES.append({
                 'index': i,
                 'project_id': pid,
-                'token': os.getenv(f'SANITY_{i}_TOKEN', ''),
-                'dataset': os.getenv(f'SANITY_{i}_DATASET', 'production'),
+                'token': os.getenv(f'SANITY_API_TOKEN{i}', ''),
+                'dataset': os.getenv(f'SANITY_DATASET{i}', 'production'),
             })
     SANITY_BACKUP_DIR = os.getenv('SANITY_BACKUP_DIR', 'backups/sanity')
 

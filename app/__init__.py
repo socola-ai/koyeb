@@ -22,6 +22,7 @@ from app.routes import (
     auth_router, users_router, friends_router, conversations_router,
     messages_router, notifications_router, uploads_router, health_router, files_router,
 )
+from app.api.health import router as redis_health_router
 from app.socket_module import socket_module
 from app.services.redis_service import redis_service
 from app.services.jwt_service import jwt_service
@@ -115,7 +116,9 @@ def create_app():
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(Exception, generic_exception_handler)
 
-    upload_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "storage", "fastapi-uploads")
+    # upload_dir = koyeb/app/storage/fastapi-uploads (local) or /app/app/storage/fastapi-uploads (Docker)
+    # This must match the path used by storage/providers.py and storage/manager.py
+    upload_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage", "fastapi-uploads")
     os.makedirs(upload_dir, exist_ok=True)
     app.mount("/uploads", StaticFiles(directory=upload_dir), name="uploads")
 
@@ -128,6 +131,7 @@ def create_app():
     app.include_router(uploads_router, prefix="/api/uploads")
     app.include_router(health_router, prefix="/api/health")
     app.include_router(files_router, prefix="/api/files")
+    app.include_router(redis_health_router, prefix="/api")
 
     @app.get("/health")
     async def root_health():

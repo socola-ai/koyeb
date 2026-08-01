@@ -1,0 +1,283 @@
+// Prisma Schema for Chat Platform
+// Database: PostgreSQL (Neon)
+// All tables use UUID primary keys for global uniqueness and scalability.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../../backend/node/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// USERS
+// ============================================================
+model User {
+  id           String   @id @default(uuid())
+  googleId     String   @unique
+  email        String   @unique
+  username     String   @unique
+  displayName  String
+  avatar       String?
+  bio          String?
+  isOnline     Boolean  @default(false)
+  lastSeen     DateTime @default(now())
+  lastLogin    DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  sentFriendRequests     FriendRequest[]      @relation("FriendRequestSender")
+  receivedFriendRequests FriendRequest[]      @relation("FriendRequestReceiver")
+  friendshipsInitiated   Friendship[]         @relation("FriendshipInitiator")
+  friendshipsReceived    Friendship[]         @relation("FriendshipReceiver")
+  conversations          ConversationMember[]
+  messages               Message[]
+  attachments            Attachment[]
+  readReceipts           ReadReceipt[]
+  blockedUsers           BlockedUser[]        @relation("BlockedUserBlocker")
+  blockedBy              BlockedUser[]        @relation("BlockedUserBlocked")
+  sessions               Session[]
+  notifications          Notification[]
+  reactions              MessageReaction[]
+
+  @@index([googleId])
+  @@index([email])
+  @@index([username])
+  @@index([isOnline])
+}
+
+// ============================================================
+// FRIEND REQUESTS
+// ============================================================
+model FriendRequest {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  status     String   @default("PENDING")
+  message    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sender   User @relation("FriendRequestSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User @relation("FriendRequestReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+  @@index([senderId, status])
+}
+
+// ============================================================
+// FRIENDS
+// ============================================================
+model Friendship {
+  id          String   @id @default(uuid())
+  initiatorId String
+  receiverId  String
+  createdAt   DateTime @default(now())
+
+  initiator User @relation("FriendshipInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  receiver  User @relation("FriendshipReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([initiatorId, receiverId])
+  @@index([receiverId])
+  @@index([initiatorId])
+}
+
+// ============================================================
+// BLOCKED USERS
+// ============================================================
+model BlockedUser {
+  id         String   @id @default(uuid())
+  blockerId  String
+  blockedId  String
+  createdAt  DateTime @default(now())
+
+  blocker User @relation("BlockedUserBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockedUserBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+// ============================================================
+// CONVERSATIONS
+// ============================================================
+model Conversation {
+  id                  String   @id @default(uuid())
+  type                String   @default("PRIVATE")
+  title               String?
+  lastMessageId       String?
+  lastMessage         String?
+  lastMessageTime     DateTime?
+  lastMessageSenderId String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  members   ConversationMember[]
+  messages  Message[]
+
+  @@index([type])
+  @@index([updatedAt])
+}
+
+model ConversationMember {
+  id                String   @id @default(uuid())
+  conversationId    String
+  userId            String
+  role              String   @default("MEMBER")
+  joinedAt          DateTime @default(now())
+  lastReadAt        DateTime?
+  lastReadMessageId String?
+  unreadCount       Int      @default(0)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@index([conversationId])
+}
+
+// ============================================================
+// MESSAGES
+// ============================================================
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  content        String
+  type           String   @default("TEXT")
+  replyToId      String?
+  clientMessageId String? @unique
+  forwardedFromId String?
+  forwardedFromName String?
+  isPinned       Boolean  @default(false)
+  pinnedAt       DateTime?
+  editedAt       DateTime?
+  deletedAt      DateTime?
+  deletedForMe   Json?
+  isEdited       Boolean  @default(false)
+  isDeleted      Boolean  @default(false)
+  isForwarded    Boolean  @default(false)
+  deliveredAt    DateTime?
+  seenAt         DateTime?
+  mentions       String[]
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  replyTo      Message?      @relation("MessageReply", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]     @relation("MessageReply")
+  forwardedFrom Message?     @relation("MessageForward", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwardedMessages Message[] @relation("MessageForward")
+  attachments  Attachment[]
+  readReceipts ReadReceipt[]
+  reactions    MessageReaction[]
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@index([replyToId])
+  @@index([forwardedFromId])
+  @@index([isPinned])
+  @@index([createdAt])
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@index([messageId])
+  @@index([userId])
+}
+
+// ============================================================
+// ATTACHMENTS
+// ============================================================
+model Attachment {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  url       String
+  mimeType  String
+  fileName  String?
+  fileSize  Int?
+  width     Int?
+  height    Int?
+  thumbnailUrl String?
+  createdAt DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([userId])
+  @@index([url])
+}
+
+// ============================================================
+// READ RECEIPTS
+// ============================================================
+model ReadReceipt {
+  id        String   @id @default(uuid())
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId])
+  @@index([messageId])
+}
+
+// ============================================================
+// SESSIONS (Refresh Tokens)
+// ============================================================
+model Session {
+  id           String   @id @default(uuid())
+  userId       String
+  refreshToken String   @unique
+  deviceInfo   String?
+  ipAddress    String?
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ============================================================
+// NOTIFICATIONS
+// ============================================================
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  data      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}

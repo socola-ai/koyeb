@@ -5,6 +5,7 @@ from app.middleware.auth import get_current_user
 
 router = APIRouter()
 
+@router.get("")
 @router.get("/")
 async def list_notifs(limit: int = 20, cursor: str = None, unread_only: bool = False, user=Depends(get_current_user)):
     r = notification_service.get_user_notifications(user["id"], limit, cursor, unread_only)

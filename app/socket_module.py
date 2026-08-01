@@ -1,6 +1,7 @@
 from app.extensions import sio
 from app.services.jwt_service import jwt_service
 from app.services.redis_service import redis_service
+from app.errors import UnauthorizedError
 from app.logger import logger
 from app.models import User
 
@@ -17,15 +18,37 @@ class SocketModule:
         async def connect(sid, environ, auth):
             try:
                 token = auth.get("token") if auth and isinstance(auth, dict) else None
-                if not token: return False
-                decoded = jwt_service.verify_access_token(token)
-                user = User.query.filter_by(id=decoded.get("userId")).first()
-                if not user or not getattr(user, "is_active", True):
+                if not token:
+                    logger.warning(f"Socket connect rejected: no token (sid={sid})")
                     return False
-                await redis_service.set_user_online(decoded["userId"], sid)
-                logger.info("Connected: " + str(decoded["userId"]))
+                # Verify JWT - will raise on expired/invalid
+                try:
+                    decoded = jwt_service.verify_access_token(token)
+                except UnauthorizedError as e:
+                    logger.warning(f"Socket connect rejected: {e.message} (sid={sid})")
+                    return False
+                user_id = decoded.get("userId")
+                if not user_id:
+                    return False
+                # Check user is active (with Redis cache)
+                cached_user = redis_service.cache_get_sync(f'user:{user_id}')
+                if cached_user:
+                    if not cached_user.get('is_active', True):
+                        return False
+                else:
+                    user = User.query.filter_by(id=user_id).first()
+                    if not user or not getattr(user, "is_active", True):
+                        return False
+                    # Cache for future requests
+                    redis_service.cache_set_sync(f'user:{user_id}', {
+                        "id": user.id, "email": user.email, "username": user.username,
+                        "role": getattr(user, "role", "USER") or "USER",
+                        "is_active": getattr(user, "is_active", True),
+                    }, 300)
+                await redis_service.set_user_online(user_id, sid)
+                logger.info(f"Socket connected: user={user_id}, sid={sid}")
             except Exception as exc:
-                logger.error("Socket connect failed: " + str(exc))
+                logger.error(f"Socket connect failed: {exc}")
                 return False
 
         @self.io.on("disconnect")
