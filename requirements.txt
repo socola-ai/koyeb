@@ -1,6 +1,6 @@
 # ============================================================
-# Mingle Chat Platform â€” Backend Requirements
-# Optimized for Koyeb / Neon PostgreSQL / Upstash Redis / Sanity
+# Mingle Chat Platform — Backend Requirements
+# Optimized for Railway / Neon PostgreSQL / Upstash Redis / Sanity
 # ============================================================
 
 # Web framework
@@ -9,12 +9,11 @@ uvicorn[standard]==0.34.0
 gunicorn==23.0.0
 python-multipart==0.0.20
 
-# Database (Neon PostgreSQL â€” async)
+# Database (Neon PostgreSQL — async)
 SQLAlchemy[asyncio]==2.0.36
 asyncpg==0.30.0
 alembic==1.14.0
 psycopg2-binary==2.9.10
-aiosqlite==0.20.0
 
 # Redis (Upstash REST API — no redis-py needed, uses httpx)
 
@@ -37,7 +36,7 @@ slowapi==0.1.9
 # WebSocket
 python-socketio==5.12.1
 
-# HTTP client (async, for Sanity uploads)
+# HTTP client (async, for Sanity/Cloudinary uploads)
 httpx==0.28.1
 
 # Security / sanitization

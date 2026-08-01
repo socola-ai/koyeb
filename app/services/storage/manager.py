@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 from app.config import config
 from app.logger import logger
 from app.services.storage.base import StorageError, StorageProviderError, StorageQuotaExceeded, validate_file, build_result
-from app.services.storage.providers import BaseStorageAdapter, CloudStorageAdapter, LocalStorageAdapter, SanityStorageAdapter
+from app.services.storage.providers import BaseStorageAdapter, CloudStorageAdapter, CloudinaryStorageAdapter, LocalStorageAdapter, SanityStorageAdapter
 
 
 class QuotaManager:
@@ -31,10 +31,16 @@ class StorageManager:
         self._build_adapters()
 
     def _build_adapters(self) -> None:
+        """Build the storage adapter chain: Sanity (1-14) → Cloudinary → Local."""
         self._adapters = []
+        # 1. All configured Sanity instances (round-robin, auto-failover)
         for instance in getattr(config, 'SANITY_INSTANCES', []) or []:
             self._adapters.append(SanityStorageAdapter(instance))
-        self._adapters.append(CloudStorageAdapter())
+        # 2. Cloudinary fallback (after all Sanity instances are exhausted)
+        cloudinary_adapter = CloudinaryStorageAdapter()
+        if cloudinary_adapter.is_configured:
+            self._adapters.append(cloudinary_adapter)
+        # 3. Local storage (last resort fallback)
         self._adapters.append(LocalStorageAdapter())
 
     def _load_manifest(self) -> None:
@@ -106,9 +112,13 @@ class StorageManager:
     def _adapter_for_name(self, provider: str) -> Optional[BaseStorageAdapter]:
         provider = (provider or '').lower()
         if provider == 'sanity':
-            # Find the first configured Sanity adapter
             for adapter in self._adapters:
                 if adapter.name == 'sanity':
+                    return adapter
+            return None
+        if provider == 'cloudinary':
+            for adapter in self._adapters:
+                if adapter.name == 'cloudinary':
                     return adapter
             return None
         if provider == 'cloud':
@@ -130,7 +140,6 @@ class StorageManager:
         provider = str(entry.get('provider') or 'local').lower()
         adapter = None
         if provider == 'sanity':
-            # Look up the actual Sanity instance by its index (stored in manifest)
             instance_index = entry.get('provider_account_id')
             instance = None
             for inst in getattr(config, 'SANITY_INSTANCES', []) or []:
@@ -140,6 +149,8 @@ class StorageManager:
             if not instance:
                 return build_result(False, error=f'Sanity instance {instance_index} is no longer configured')
             adapter = SanityStorageAdapter(instance)
+        elif provider == 'cloudinary':
+            adapter = CloudinaryStorageAdapter()
         elif provider == 'cloud':
             adapter = CloudStorageAdapter()
         else:

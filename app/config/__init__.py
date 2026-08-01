@@ -96,6 +96,11 @@ class Config:
     # Storage Provider: 'sanity' (default, round-robin) or 'local'
     STORAGE_PROVIDER = os.getenv('STORAGE_PROVIDER', 'sanity')
 
+    # Cloudinary (fallback after all Sanity instances are exhausted)
+    CLOUDINARY_CLOUD_NAME = os.getenv('CLOUDINARY_CLOUD_NAME', '')
+    CLOUDINARY_API_KEY = os.getenv('CLOUDINARY_API_KEY', '')
+    CLOUDINARY_API_SECRET = os.getenv('CLOUDINARY_API_SECRET', '')
+
     # Sanity Media Storage (up to 14 instances, round-robin with auto-failover)
     # .env format: SANITY_PROJECT_ID1, SANITY_API_TOKEN1, SANITY_DATASET1, etc.
     SANITY_INSTANCES = []

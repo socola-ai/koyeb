@@ -23,6 +23,7 @@ from app.routes import (
     messages_router, notifications_router, uploads_router, health_router, files_router,
 )
 from app.api.health import router as redis_health_router
+from app.api.storage_health import router as storage_health_router
 from app.socket_module import socket_module
 from app.services.redis_service import redis_service
 from app.services.jwt_service import jwt_service
@@ -132,6 +133,7 @@ def create_app():
     app.include_router(health_router, prefix="/api/health")
     app.include_router(files_router, prefix="/api/files")
     app.include_router(redis_health_router, prefix="/api")
+    app.include_router(storage_health_router, prefix="/api")
 
     @app.get("/health")
     async def root_health():
