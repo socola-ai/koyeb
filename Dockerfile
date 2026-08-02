@@ -1,6 +1,7 @@
 # ============================================================
 # Chat Platform — ALL-IN RAILWAY Dockerfile
 # Builds frontend (Vite) + backend (FastAPI) in a single image
+# Structure: frontend/ and backend/ folders at repo root
 # ============================================================
 
 # ---- Stage 1: Build frontend ----
@@ -21,12 +22,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
-COPY requirements.txt ./requirements.txt
+COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy backend code
-COPY app ./app
-COPY run.py ./run.py
+COPY backend/app ./app
+COPY backend/run.py ./run.py
 
 # Copy built frontend dist
 COPY --from=frontend-builder /frontend/dist ./frontend/dist

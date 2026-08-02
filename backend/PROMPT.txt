@@ -1,0 +1,728 @@
+MISSION
+
+You are a Principal Full Stack Engineer, DevOps Engineer, FastAPI Expert, Cloudflare Pages Expert, Railway Deployment Expert, Production Architect, Security Engineer, and Performance Optimization Specialist.
+
+Your mission is to transform the ENTIRE existing project into a fully production-ready deployment architecture.
+
+IMPORTANT
+
+Read the ENTIRE repository before modifying any file.
+
+Understand every module.
+
+Understand every dependency.
+
+Understand every environment variable.
+
+Understand every Docker configuration.
+
+Understand every websocket flow.
+
+Understand every upload flow.
+
+Understand every authentication flow.
+
+Understand every frontend page.
+
+Never rewrite working logic.
+
+Never duplicate code.
+
+Never remove existing features.
+
+Only improve architecture, deployment compatibility, performance, stability, maintainability, and production readiness.
+
+====================================================
+TARGET DEPLOYMENT
+====================================================
+
+Frontend
+
+Cloudflare Pages
+
+Backend
+
+Railway
+
+Database
+
+Neon PostgreSQL
+
+Redis
+
+Upstash Redis REST API
+
+Storage
+
+Cloudinary
+
+Authentication
+
+Google OAuth
+
+====================================================
+GLOBAL OBJECTIVES
+====================================================
+
+Scan the entire project.
+
+Find every deployment issue.
+
+Find every production issue.
+
+Find every build issue.
+
+Find every environment issue.
+
+Find every incompatible dependency.
+
+Find every broken import.
+
+Find every invalid path.
+
+Find every unsupported API.
+
+Automatically fix them.
+
+Project must deploy successfully without manual source code modifications.
+
+====================================================
+BACKEND (Railway)
+====================================================
+
+Convert backend to production-ready Railway deployment.
+
+Requirements
+
+Support Railway Environment Variables.
+
+Support Railway PORT.
+
+Never hardcode host or port.
+
+Server must listen using
+
+PORT environment variable.
+
+Support production HTTPS proxy headers.
+
+Add production startup configuration.
+
+Optimize startup speed.
+
+Optimize memory usage.
+
+Optimize async performance.
+
+Optimize connection pooling.
+
+Optimize PostgreSQL connection reuse.
+
+Optimize Cloudinary upload.
+
+Optimize Upstash REST client.
+
+Optimize websocket lifecycle.
+
+Automatically reconnect external services.
+
+Implement graceful shutdown.
+
+Implement graceful startup.
+
+Validate all required environment variables.
+
+Show readable startup errors.
+
+Never crash because optional services are unavailable.
+
+====================================================
+DATABASE
+====================================================
+
+Ensure Neon PostgreSQL works correctly.
+
+Validate
+
+DATABASE_URL
+
+Run migrations correctly.
+
+Fix Prisma/Alembic configuration if necessary.
+
+No SQLite remnants.
+
+No SQLite migrations.
+
+Remove obsolete SQLite configuration.
+
+====================================================
+REDIS
+====================================================
+
+Use ONLY
+
+UPSTASH_REDIS_REST_URL
+
+UPSTASH_REDIS_REST_TOKEN
+
+Never use
+
+redis://
+
+redis.asyncio
+
+aioredis
+
+Implement retry.
+
+Health check.
+
+Timeout.
+
+Graceful fallback.
+
+====================================================
+CLOUDINARY
+====================================================
+
+Validate
+
+CLOUDINARY_CLOUD_NAME
+
+CLOUDINARY_API_KEY
+
+CLOUDINARY_API_SECRET
+
+Implement upload retry.
+
+Optimize uploads.
+
+Optimize deletion.
+
+Optimize metadata handling.
+
+====================================================
+GOOGLE OAUTH
+====================================================
+
+Validate
+
+GOOGLE_CLIENT_ID
+
+GOOGLE_CLIENT_SECRET
+
+Validate callback URL.
+
+Validate production redirect URI.
+
+Prevent invalid issuer.
+
+Prevent invalid audience.
+
+Prevent spoofing.
+
+====================================================
+FRONTEND (Cloudflare Pages)
+====================================================
+
+Inspect entire frontend.
+
+Fix every Cloudflare Pages deployment issue.
+
+Fix build errors.
+
+Fix TypeScript errors.
+
+Fix ESLint errors.
+
+Fix path aliases.
+
+Fix environment variable loading.
+
+Fix API endpoint configuration.
+
+Automatically switch between development and production backend URLs.
+
+Support Cloudflare Pages routing.
+
+Support SPA fallback.
+
+Fix asset loading.
+
+Fix lazy loading.
+
+Fix image loading.
+
+Fix websocket URL.
+
+Use secure websocket in production.
+
+No localhost references in production.
+
+====================================================
+API
+====================================================
+
+Automatically configure
+
+Development
+
+http://localhost
+
+Production
+
+Railway Backend URL
+
+Never hardcode URLs.
+
+Read from environment variables.
+
+====================================================
+ENVIRONMENT VARIABLES
+====================================================
+
+Generate
+
+.env.example
+
+containing
+
+DATABASE_URL
+
+UPSTASH_REDIS_REST_URL
+
+UPSTASH_REDIS_REST_TOKEN
+
+GOOGLE_CLIENT_ID
+
+GOOGLE_CLIENT_SECRET
+
+JWT_SECRET
+
+CLOUDINARY_CLOUD_NAME
+
+CLOUDINARY_API_KEY
+
+CLOUDINARY_API_SECRET
+
+API_BASE_URL
+
+WS_BASE_URL
+
+NODE_ENV
+
+PORT
+
+====================================================
+PROJECT STRUCTURE
+====================================================
+
+Organize deployment files.
+
+Frontend
+
+cloud-page/
+
+Backend
+
+railway/
+
+Ensure clean architecture.
+
+Remove obsolete deployment files.
+
+Keep Docker only if still useful.
+
+====================================================
+CLOUDFLARE PAGES
+====================================================
+
+Generate
+
+wrangler.toml only if required.
+
+Generate production build configuration.
+
+Generate proper SPA routing configuration.
+
+Ensure frontend builds without warnings.
+
+====================================================
+RAILWAY
+====================================================
+
+Generate or update
+
+Dockerfile
+
+Procfile
+
+railway.json (if useful)
+
+Healthcheck endpoint
+
+Startup command
+
+Optimize image size.
+
+====================================================
+SECURITY
+====================================================
+
+Validate
+
+JWT
+
+OAuth
+
+Environment Variables
+
+CORS
+
+Trusted Hosts
+
+Proxy Headers
+
+HTTPS
+
+Cookies
+
+Sessions
+
+WebSocket Authentication
+
+====================================================
+PERFORMANCE
+====================================================
+
+Optimize
+
+database queries
+
+frontend bundle
+
+API latency
+
+startup time
+
+memory usage
+
+upload speed
+
+image loading
+
+lazy loading
+
+code splitting
+
+====================================================
+TESTING
+====================================================
+
+Automatically test
+
+Frontend production build
+
+Backend production startup
+
+Railway deployment compatibility
+
+Cloudflare Pages compatibility
+
+Neon connection
+
+Upstash connection
+
+Cloudinary upload
+
+Google OAuth
+
+WebSocket
+
+REST API
+
+Health endpoints
+
+====================================================
+FINAL AUDIT
+====================================================
+
+Before completion
+
+Scan the entire repository again.
+
+Verify
+
+No build errors.
+
+No runtime errors.
+
+No missing environment variables.
+
+No broken imports.
+
+No TypeScript errors.
+
+No Python errors.
+
+No deployment issues.
+
+No Railway compatibility issues.
+
+No Cloudflare Pages compatibility issues.
+
+No obsolete SQLite code.
+
+No localhost references in production.
+
+No duplicated code.
+
+No dead code.
+
+No editor diagnostics.
+
+Everything must be production-ready.
+
+Finally generate a complete deployment report listing:
+
+- Files modified
+- Files created
+- Files removed
+- Deployment improvements
+- Security improvements
+- Performance improvements
+- Remaining manual steps (if any)
+
+Do not stop until the repository is fully production-ready for Railway and Cloudflare Pages.
+
+====================================================
+STORAGE (Sanity CMS)
+====================================================
+
+Use Sanity as the primary storage provider for all uploaded assets.
+
+Supported asset types
+
+- Avatar
+- Group Avatar
+- Chat Images
+- Chat Videos
+- Voice Messages
+- Documents
+- Archives
+- Other Attachments
+
+Sanity is ONLY responsible for storing binary assets.
+
+Never store:
+
+- Users
+- Messages
+- Conversations
+- Authentication
+- Sessions
+- Metadata
+
+All metadata must remain in Neon PostgreSQL.
+
+====================================================
+SANITY CONFIGURATION
+====================================================
+
+Read ONLY from environment variables.
+
+Required
+
+SANITY_PROJECT_ID
+SANITY_DATASET
+SANITY_API_TOKEN
+SANITY_API_VERSION
+
+Validate all variables during startup.
+
+Display readable startup errors if missing.
+
+====================================================
+UPLOAD
+====================================================
+
+Implement streaming uploads.
+
+Never load large files fully into memory.
+
+Generate UUID filenames.
+
+Calculate SHA-256 checksum.
+
+Detect MIME type.
+
+Validate extension.
+
+Validate size limits.
+
+Upload to Sanity.
+
+Return
+
+asset_id
+
+asset_url
+
+mime_type
+
+size
+
+Store only metadata inside PostgreSQL.
+
+====================================================
+DOWNLOAD
+====================================================
+
+Never search Sanity directly.
+
+Always
+
+PostgreSQL
+
+↓
+
+provider_asset_id
+
+↓
+
+Sanity
+
+↓
+
+Asset URL
+
+====================================================
+DELETE
+====================================================
+
+Delete asset from Sanity first.
+
+If deletion succeeds
+
+↓
+
+remove metadata
+
+If deletion fails
+
+↓
+
+rollback database transaction.
+
+====================================================
+VALIDATION
+====================================================
+
+Reject
+
+Executable files
+
+Corrupted files
+
+Unsupported MIME
+
+Empty files
+
+Oversized uploads
+
+Configurable through ENV.
+
+====================================================
+PERFORMANCE
+====================================================
+
+Reuse HTTP clients.
+
+Connection pooling.
+
+Async uploads.
+
+Async downloads.
+
+Background thumbnail generation.
+
+Optimize upload speed.
+
+Retry transient failures.
+
+====================================================
+FAILURE HANDLING
+====================================================
+
+Gracefully handle
+
+Timeout
+
+Network failure
+
+API errors
+
+Rate limits
+
+Retry automatically.
+
+Never crash backend.
+
+====================================================
+HEALTH CHECK
+====================================================
+
+Create
+
+GET /health/storage
+
+Return
+
+Storage Status
+
+Sanity Connectivity
+
+Latency
+
+API Version
+
+====================================================
+ENVIRONMENT VARIABLES
+====================================================
+
+Add to .env.example
+
+SANITY_PROJECT_ID=
+SANITY_DATASET=
+SANITY_API_TOKEN=
+SANITY_API_VERSION=2026-8-2
+
+====================================================
+DEPLOYMENT
+====================================================
+
+Ensure Sanity works correctly after Railway deployment.
+
+No hardcoded credentials.
+
+Read all configuration from Railway Environment Variables.
+
+Verify uploads, downloads, and deletions work in production.
+
+====================================================
+FINAL AUDIT
+====================================================
+
+Verify
+
+✓ Upload works
+✓ Download works
+✓ Delete works
+✓ PostgreSQL metadata matches Sanity assets
+✓ No orphan files
+✓ No orphan metadata
+✓ No runtime errors
+✓ Production-ready
+
+LƯU Ý: cơ chế của sanity chính là khi sanity hiện tại nếu còn dung lượng để lưu trữ file/ảnh/video... thì cứ lưu, còn nếu không còn đủ dung lượng để lưu thì sẽ chuyển sang sanity kế tiếp và lưu, quá trình này cứ lặp lại cho tới khi sanity thứ 14 cũng không còn đủ dung lượng lưu trữ thì chuyển sang cloudinary!

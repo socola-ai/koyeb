@@ -1,9 +1,10 @@
-from app.extensions import sio
+from app.extensions import sio, AsyncSessionLocal
 from app.services.jwt_service import jwt_service
 from app.services.redis_service import redis_service
 from app.errors import UnauthorizedError
 from app.logger import logger
 from app.models import User
+from sqlalchemy import select
 
 class SocketModule:
     def __init__(self):
@@ -36,15 +37,18 @@ class SocketModule:
                     if not cached_user.get('is_active', True):
                         return False
                 else:
-                    user = User.query.filter_by(id=user_id).first()
-                    if not user or not getattr(user, "is_active", True):
-                        return False
-                    # Cache for future requests
-                    redis_service.cache_set_sync(f'user:{user_id}', {
-                        "id": user.id, "email": user.email, "username": user.username,
-                        "role": getattr(user, "role", "USER") or "USER",
-                        "is_active": getattr(user, "is_active", True),
-                    }, 300)
+                    # Async DB query — User.query is NOT available in async mode
+                    async with AsyncSessionLocal() as session:
+                        result = await session.execute(select(User).where(User.id == user_id))
+                        user = result.scalar_one_or_none()
+                        if not user or not getattr(user, "is_active", True):
+                            return False
+                        # Cache for future requests
+                        redis_service.cache_set_sync(f'user:{user_id}', {
+                            "id": user.id, "email": user.email, "username": user.username,
+                            "role": getattr(user, "role", "USER") or "USER",
+                            "is_active": getattr(user, "is_active", True),
+                        }, 300)
                 await redis_service.set_user_online(user_id, sid)
                 logger.info(f"Socket connected: user={user_id}, sid={sid}")
             except Exception as exc:

@@ -18,12 +18,11 @@ router = APIRouter()
 async def google_auth(request: Request):
     """Authenticate with Google ID token."""
     ip = get_client_ip(request)
-    # Rate limit login attempts
     rl = await rate_limit_service.check_login(ip)
     if not rl["allowed"]:
         return JSONResponse(status_code=429, content={"success": False, "error": {"code": "RATE_LIMIT", "message": "Too many login attempts"}})
     body = await request.json()
-    result = auth_service.authenticate_with_google(body.get("idToken", ""), request.headers.get("user-agent", "unknown"), ip)
+    result = await auth_service.authenticate_with_google(body.get("idToken", ""), request.headers.get("user-agent", "unknown"), ip)
     return send_success({"user": result["user"], "accessToken": result["tokens"]["accessToken"], "refreshToken": result["tokens"]["refreshToken"], "expiresIn": result["tokens"]["expiresIn"]}, 200, "Login successful")
 
 
@@ -35,7 +34,7 @@ async def google_auth_code(request: Request):
     if not rl["allowed"]:
         return JSONResponse(status_code=429, content={"success": False, "error": {"code": "RATE_LIMIT", "message": "Too many OAuth attempts"}})
     body = await request.json()
-    result = auth_service.authenticate_with_google_code(body.get("code", ""), request.headers.get("user-agent", "unknown"), ip)
+    result = await auth_service.authenticate_with_google_code(body.get("code", ""), request.headers.get("user-agent", "unknown"), ip)
     return send_success({"user": result["user"], "accessToken": result["tokens"]["accessToken"], "refreshToken": result["tokens"]["refreshToken"], "expiresIn": result["tokens"]["expiresIn"]}, 200, "Login successful")
 
 
@@ -43,40 +42,44 @@ async def google_auth_code(request: Request):
 async def refresh_token(request: Request):
     """Refresh access token using refresh token."""
     body = await request.json()
-    return send_success(auth_service.refresh_tokens(body.get("refreshToken", "")), 200, "Token refreshed")
+    result = await auth_service.refresh_tokens(body.get("refreshToken", ""))
+    return send_success(result, 200, "Token refreshed")
 
 
 @router.post("/logout")
 async def logout(request: Request):
     """Logout from current session."""
     body = await request.json()
-    auth_service.logout(body.get("refreshToken", ""))
+    await auth_service.logout(body.get("refreshToken", ""))
     return send_success(None, 200, "Logged out")
 
 
 @router.post("/logout-all")
 async def logout_all(user=Depends(get_current_user)):
     """Logout from all devices."""
-    auth_service.logout_all(user["id"])
+    await auth_service.logout_all(user["id"])
     return send_success(None, 200, "Logged out from all devices")
 
 
 @router.get("/me")
 async def get_me(user=Depends(get_current_user)):
     """Get current authenticated user."""
-    return send_success(auth_service.get_current_user(user["id"]), 200, "User retrieved")
+    result = await auth_service.get_current_user(user["id"])
+    return send_success(result, 200, "User retrieved")
 
 
 @router.get("/sessions")
 async def get_sessions(user=Depends(get_current_user)):
     """List all active sessions for the current user."""
-    return send_success(auth_service.get_sessions(user["id"]), 200, "Sessions retrieved")
+    result = await auth_service.get_sessions(user["id"])
+    return send_success(result, 200, "Sessions retrieved")
 
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str, user=Depends(get_current_user)):
     """Revoke a specific session."""
-    return send_success(auth_service.revoke_session(session_id, user["id"]), 200, "Session revoked")
+    result = await auth_service.revoke_session(session_id, user["id"])
+    return send_success(result, 200, "Session revoked")
 
 
 @router.get("/google-url")
@@ -101,14 +104,12 @@ async def google_callback(request: Request):
         target = f'{config.CLIENT_URL.rstrip("/")}/auth/callback?error=missing_params'
         return RedirectResponse(target)
 
-    # Verify CSRF state (single-use, stored in Redis)
     state_valid = await google_auth_service.verify_state(state)
     if not state_valid:
         logger.warning('OAuth callback rejected: invalid or expired state')
         target = f'{config.CLIENT_URL.rstrip("/")}/auth/callback?error=invalid_state'
         return RedirectResponse(target)
 
-    # Redirect to frontend with code+state — frontend will call /api/auth/google/code
     query = urlencode({"code": code, "state": state})
     target = f'{config.CLIENT_URL.rstrip("/")}/auth/callback?{query}'
     return RedirectResponse(target)

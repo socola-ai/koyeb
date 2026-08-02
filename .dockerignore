@@ -1,5 +1,5 @@
 # ============================================================
-# Docker ignore — Chat Platform Backend
+# Docker ignore — Chat Platform (frontend/ + backend/ structure)
 # ============================================================
 
 # Python
@@ -13,7 +13,6 @@ __pycache__/
 venv/
 env/
 *.egg-info/
-dist/
 build/
 
 # Environment & secrets — .env is COPIED into the Docker image
@@ -26,7 +25,7 @@ build/
 .pytest_cache/
 .coverage
 htmlcov/
-tests/
+backend/tests/
 
 # IDE & OS
 .vscode/
@@ -38,28 +37,34 @@ Thumbs.db
 logs/
 *.log
 
-# Node artifacts (legacy)
+# Node artifacts
 node_modules/
-koyeb/node_modules/
-koyeb/dist/
+frontend/node_modules/
+backend/legacy-next/node_modules/
 
 # Git
 .git/
 .gitignore
 
 # Temporary & generated files
-tmp_storage_check.py
-koyeb/tmp_storage_check.py
-koyeb/gen_*.py
-koyeb/legacy_socket_module.py
-koyeb/_
-koyeb/alemb
+backend/tmp_storage_check.py
+backend/gen_*.py
+backend/legacy_socket_module.py
 
 # Local uploads (will be created at runtime in container)
-koyeb/storage/fastapi-uploads/
-koyeb/app/uploads/
-koyeb/app/storage/fastapi-uploads/
+backend/app/storage/fastapi-uploads/
+backend/app/uploads/
 
 # Backups
-koyeb/backups/
 backups/
+backend/backups/
+
+# Legacy / junk
+backend/legacy-next/
+backend/shared/
+backend/alemb
+backend/d
+backend/k
+backend/koy
+backend/sanity
+backend/({

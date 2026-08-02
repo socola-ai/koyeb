@@ -1,3 +1,4 @@
+# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -14,6 +15,8 @@ logs/
 *.log
 uploads/
 tmp_storage_check.py
+
+# Node
 node_modules/
 dist/
 build/
@@ -22,3 +25,27 @@ build/
 frontend/node_modules/
 frontend/dist/
 frontend/.next/
+
+# Backend artifacts
+backend/__pycache__/
+backend/.venv/
+backend/app/storage/fastapi-uploads/
+backend/backups/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Agent / memory
+.agent/
+.claude/
+.codebase-memory/
+.codex/
+.gemini/
+.next/
+
+# Legacy / junk
+backend/legacy-next/
+backend/shared/

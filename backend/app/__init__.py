@@ -168,8 +168,17 @@ def create_app():
     # ============================================================
     # Frontend Static Files (ALL-IN RAILWAY)
     # Serve the Vite-built frontend from frontend/dist
+    # Resolves correctly for both Docker (/app/frontend/dist)
+    # and local dev (d:\Chat platform\frontend\dist)
     # ============================================================
-    frontend_dist = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "dist")
+    _app_dir = os.path.dirname(os.path.abspath(__file__))          # .../app
+    _backend_dir = os.path.dirname(_app_dir)                        # .../backend
+    _repo_root = os.path.dirname(_backend_dir)                      # .../Chat platform
+    _candidate_paths = [
+        os.path.join(_backend_dir, "frontend", "dist"),  # Docker: /app/frontend/dist
+        os.path.join(_repo_root, "frontend", "dist"),    # Local:  d:\Chat platform\frontend\dist
+    ]
+    frontend_dist = next((p for p in _candidate_paths if os.path.isdir(p)), _candidate_paths[0])
     if os.path.isdir(frontend_dist):
         # Serve static assets (CSS, JS, images)
         assets_dir = os.path.join(frontend_dist, "assets")

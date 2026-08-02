@@ -1,0 +1,65 @@
+# ============================================================
+# Docker ignore — Chat Platform Backend
+# ============================================================
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.Python
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Environment & secrets — .env is COPIED into the Docker image
+# .env.example is NOT needed in the image
+.env.example
+.env.*
+!.env
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+tests/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+
+# Node artifacts (legacy)
+node_modules/
+koyeb/node_modules/
+koyeb/dist/
+
+# Git
+.git/
+.gitignore
+
+# Temporary & generated files
+tmp_storage_check.py
+koyeb/tmp_storage_check.py
+koyeb/gen_*.py
+koyeb/legacy_socket_module.py
+koyeb/_
+koyeb/alemb
+
+# Local uploads (will be created at runtime in container)
+koyeb/storage/fastapi-uploads/
+koyeb/app/uploads/
+koyeb/app/storage/fastapi-uploads/
+
+# Backups
+koyeb/backups/
+backups/

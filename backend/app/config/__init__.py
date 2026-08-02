@@ -21,19 +21,31 @@ def _parse_window_seconds(value, default=60):
     return default
 
 
+def _async_database_url(value):
+    if value.startswith('postgresql://'):
+        return value.replace('postgresql://', 'postgresql+asyncpg://', 1)
+    if value.startswith('file:'):
+        return 'sqlite+aiosqlite:///../neon-postgresql/backend-prisma/dev.db'
+    if value.startswith('sqlite:///'):
+        return value.replace('sqlite:///', 'sqlite+aiosqlite:///', 1)
+    return value
+
+
 class Config:
     """Application configuration."""
 
-    # Application
     NODE_ENV = os.getenv('NODE_ENV', 'development')
     PORT = int(os.getenv('PORT', '3000'))
     HOST = os.getenv('HOST', '0.0.0.0')
     LOG_LEVEL = os.getenv('LOG_LEVEL', 'info')
     CORS_ORIGIN = os.getenv('CORS_ORIGIN', 'http://localhost:3001')
     CLIENT_URL = os.getenv('CLIENT_URL', 'http://localhost:3001')
-
-    # Database
-    DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///../database/backend-prisma/dev.db')
+    DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///../neon-postgresql/backend-prisma/dev.db')
+    ASYNC_DATABASE_URL = os.getenv('ASYNC_DATABASE_URL', _async_database_url(DATABASE_URL))
+    DB_POOL_SIZE = int(os.getenv('DB_POOL_SIZE', '5'))
+    DB_MAX_OVERFLOW = int(os.getenv('DB_MAX_OVERFLOW', '10'))
+    DB_POOL_RECYCLE = int(os.getenv('DB_POOL_RECYCLE', '1800'))
+    DB_POOL_PRE_PING = os.getenv('DB_POOL_PRE_PING', 'true').lower() in ('1', 'true', 'yes')
 
     # Upstash Redis REST API (the only supported Redis backend)
     UPSTASH_REDIS_REST_URL = os.getenv('UPSTASH_REDIS_REST_URL', '')
@@ -57,7 +69,6 @@ class Config:
     REDIS_RATE_LIMIT_MAX = int(os.getenv('REDIS_RATE_LIMIT_MAX', os.getenv('RATE_LIMIT_MAX', '100')))
     REDIS_RATE_LIMIT_WINDOW = _parse_window_seconds(os.getenv('REDIS_RATE_LIMIT_WINDOW', os.getenv('RATE_LIMIT_WINDOW', '1m')))
 
-    # JWT
     JWT_SECRET = os.getenv('JWT_SECRET', 'your-super-secret-jwt-key-change-in-production-min-32-chars')
     JWT_REFRESH_SECRET = os.getenv('JWT_REFRESH_SECRET', 'your-super-secret-refresh-jwt-key-change-in-production-min-32-chars')
     JWT_ACCESS_EXPIRES_IN = os.getenv('JWT_ACCESS_EXPIRES_IN', '15m')
@@ -72,30 +83,26 @@ class Config:
     COOKIE_DOMAIN = os.getenv('COOKIE_DOMAIN', '')
     ALLOWED_ORIGINS = os.getenv('ALLOWED_ORIGINS', 'http://localhost:3001')
 
-    # Google OAuth
     GOOGLE_CLIENT_ID = os.getenv('GOOGLE_CLIENT_ID', '')
     GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')
     GOOGLE_OAUTH_REDIRECT_URL = os.getenv('GOOGLE_OAUTH_REDIRECT_URL', 'http://localhost:3001/auth/callback')
     GOOGLE_REDIRECT_URI = os.getenv('GOOGLE_REDIRECT_URI', GOOGLE_OAUTH_REDIRECT_URL)
     GOOGLE_ISSUER = os.getenv('GOOGLE_ISSUER', 'https://accounts.google.com')
     GOOGLE_ALLOWED_DOMAINS = [domain.strip() for domain in os.getenv('GOOGLE_ALLOWED_DOMAINS', '').split(',') if domain.strip()]
-
-    # Rate Limiting
-    RATE_LIMIT_MAX = int(os.getenv('RATE_LIMIT_MAX', '100'))
-    RATE_LIMIT_WINDOW = os.getenv('RATE_LIMIT_WINDOW', '1m')
-
-    # Socket.IO
     SOCKET_IO_PATH = os.getenv('SOCKET_IO_PATH', '/socket.io')
     SOCKET_IO_PING_INTERVAL = int(os.getenv('SOCKET_IO_PING_INTERVAL', '25000'))
     SOCKET_IO_PING_TIMEOUT = int(os.getenv('SOCKET_IO_PING_TIMEOUT', '20000'))
 
-    # Security
-    BCRYPT_SALT_ROUNDS = int(os.getenv('BCRYPT_SALT_ROUNDS', '12'))
-
     # Storage Provider: 'sanity' (default, round-robin) or 'local'
     STORAGE_PROVIDER = os.getenv('STORAGE_PROVIDER', 'sanity')
 
+    # Cloudinary (fallback after all Sanity instances are exhausted)
+    CLOUDINARY_CLOUD_NAME = os.getenv('CLOUDINARY_CLOUD_NAME', '')
+    CLOUDINARY_API_KEY = os.getenv('CLOUDINARY_API_KEY', '')
+    CLOUDINARY_API_SECRET = os.getenv('CLOUDINARY_API_SECRET', '')
+
     # Sanity Media Storage (up to 14 instances, round-robin with auto-failover)
+    # .env format: SANITY_PROJECT_ID1, SANITY_API_TOKEN1, SANITY_DATASET1, etc.
     SANITY_INSTANCES = []
     for i in range(1, 15):
         pid = os.getenv(f'SANITY_PROJECT_ID{i}', '')
@@ -124,7 +131,6 @@ class Config:
     def SQLALCHEMY_DATABASE_URI(self):
         url = self.DATABASE_URL
         if url.startswith('file:'):
-            # Convert Prisma SQLite URL to SQLAlchemy URL
             db_path = url.replace('file:', '').replace('./', '')
             return f'sqlite:///{os.path.join(os.path.dirname(os.path.dirname(__file__)), "..", "prisma", db_path)}'
         return url
@@ -135,3 +141,5 @@ class Config:
 
 
 config = Config()
+
+__all__ = ["Config", "config"]
